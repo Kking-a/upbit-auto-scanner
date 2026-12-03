@@ -1,0 +1,193 @@
+"""V20: periodic early signals, sampled order flow and forward returns. No real orders.
+Requires existing scanner.py and v18.py. Persists inside existing v17_state.json.
+"""
+import os, re, time, statistics as st, math
+from collections import Counter
+import v18 as old
+v=old.v
+NAMES={}
+SEND=v.telegram
+
+def label(m):
+    return f"{NAMES.get(m,{}).get('korean_name',m)}({m[4:]})" if m.startswith('KRW-') and m in NAMES else m
+
+def telegram(text):
+    text=re.sub(r'KRW-[A-Z0-9]+',lambda x: label(x.group()),str(text))
+    # Split at line boundaries to stay under Telegram message limit.
+    chunk=''
+    for line in text.splitlines():
+        if len(chunk)+len(line)>3400:
+            if chunk: SEND(chunk)
+            chunk=''
+        while len(line)>3400: SEND(line[:3400]); line=line[3400:]
+        chunk+=line+'\n'
+    if chunk.strip(): SEND(chunk.strip())
+
+def early(m,now):
+    rows=v.api('candles/minutes/5',market=m,count=50)
+    rows=sorted((r for r in rows if v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC')<now.floor('5min')),key=lambda r:r['candle_date_time_utc'])[-48:]
+    if len(rows)<48: return None
+    ts=[v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC') for r in rows]
+    if ts[-1]!=now.floor('5min')-v.pd.Timedelta(minutes=5) or any((b-a).total_seconds()!=300 for a,b in zip(ts,ts[1:])): return None
+    p=[float(r['trade_price']) for r in rows]; vol=[float(r['candle_acc_trade_volume']) for r in rows]; cash=[float(r['candle_acc_trade_price']) for r in rows]
+    hi=[float(r['high_price']) for r in rows]; lo=[float(r['low_price']) for r in rows]
+    if min(p)<=0 or min(lo)<=0 or st.median(cash[:-6])<=0: return None
+    change=p[-1]/p[-7]-1; band=max(hi[-6:])/min(lo[-6:])-1
+    prior=max(hi[-18:-6])/min(lo[-18:-6])-1
+    ratio=st.mean(cash[-6:])/st.median(cash[:-6]); obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(len(p)-6,len(p)))/max(sum(vol[-6:]),1e-12)
+    flags={'거래대금 증가':ratio>=1.3,'OBV 유입':obv>=.15,'변동성 수축':band<=prior*.75,'저점 상승':min(lo[-3:])>=min(lo[-6:-3]),'횡보':abs(change)<=.012 and band<=.025}
+    return dict(m=m,score=sum(flags.values()),flags=flags,ratio=ratio,obv=obv,change=change,px=p[-1],support=min(lo[-6:]),resistance=max(hi[-18:-6]))
+
+def flow_sample(m,now):
+    rows=v.api('trades/ticks',market=m,count=500)
+    # One independent five-minute sample; no duplicate accumulation between runs.
+    end=int(now.timestamp()*1000); start=end-300000
+    unique={str(r['sequential_id']):r for r in rows if start<=int(r['timestamp'])<=end and r['ask_bid'] in ('ASK','BID')}
+    data=sorted(unique.values(),key=lambda r:r['timestamp'])
+    if len(data)<10: return None
+    vals=[float(r['trade_price'])*float(r['trade_volume']) for r in data]
+    total=sum(vals)
+    if total<=0:return None
+    buy=sum(a for a,r in zip(vals,data) if r['ask_bid']=='BID'); sell=total-buy
+    threshold=max(1000000,st.median(vals)*5)
+    large=[(a,r) for a,r in zip(vals,data) if a>=threshold]
+    lb=sum(a for a,r in large if r['ask_bid']=='BID'); lt=sum(a for a,r in large)
+    bins={int(r['timestamp'])//60000 for a,r in large if r['ask_bid']=='BID'}
+    # If 500 rows hit the limit before covering the period, explicitly mark partial.
+    partial=len(rows)>=500 and min(int(r['timestamp']) for r in rows)>start
+    delta=float(data[-1]['trade_price'])/float(data[0]['trade_price'])-1
+    return dict(n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(bins),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
+
+def book(m):
+    b=v.orderbooks([m]).get(m)
+    if not b or abs(time.time()*1000-int(b['timestamp']))>45000: raise ValueError('stale book')
+    u=b['orderbook_units']; ask=float(u[0]['ask_price']); bid=float(u[0]['bid_price'])
+    if not 0<bid<=ask:raise ValueError('invalid book')
+    levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
+    return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=time.time())
+
+def wall_change(prev,b):
+    # Only compare identical price levels still visible. Cannot prove cancellation/spoofing.
+    if not prev or b['at']-prev.get('at',0)>900:return False
+    a=prev.get('levels',{}); med=st.median(a.values()) if a else 0
+    return any(x in b['levels'] and val>=max(3000000,3*med) and b['levels'][x]<.25*val for x,val in a.items())
+
+def update_tracking(z,now):
+    pending=z.setdefault('signals',[]); horizons=(5,15,30,60,1440)
+    markets=sorted({r['m'] for r in pending if any(str(h) not in r['returns'] for h in horizons)})
+    prices={}
+    for i in range(0,len(markets),50):
+        try:
+            time.sleep(.2)
+            prices.update({x['market']:float(x['trade_price']) for x in v.api('ticker',markets=','.join(markets[i:i+50]))})
+        except Exception:pass
+    for r in pending:
+        age=(now-r['time'])/60; px=prices.get(r['m'])
+        for h in horizons:
+            k=str(h)
+            if k in r['returns'] or age<h:continue
+            # Never backfill missed checkpoints with much later prices.
+            if age>h+10:r['returns'][k]=None
+            elif px and r['px']>0:r['returns'][k]={'return':px/r['px']-1,'age_min':round(age,1)}
+    z['signals']=[r for r in pending if now-r['time']<7*86400][-600:]
+
+def stats_text(z):
+    lines=[]
+    for h in (5,15,30,60,1440):
+        a=[r['returns'].get(str(h)) for r in z.get('signals',[])]; vals=[x['return'] for x in a if isinstance(x,dict)]
+        lines.append(f'{h}분: {len(vals)}건 / 평균 {st.mean(vals):+.2%} / 상승 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else f'{h}분: 관측 부족')
+    return 'V20 신호 이후 가격 변화 (체결·수수료 미반영, 7일 기록)\n'+'\n'.join(lines)
+
+def scan():
+    now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); hist=z.setdefault('watch',{}); update_tracking(z,epoch)
+    candidates=[]; errors=Counter(); checked=0
+    for m,info in NAMES.items():
+        if v.warning(info):continue
+        try:
+            time.sleep(.20); r=early(m,now); checked+=1
+            if r and (r['score']>=3 and r['flags']['횡보'] or m in hist and epoch-hist[m]['time']<1800):candidates.append(r)
+            elif r is None:errors['연속봉 부족']+=1
+        except Exception:errors['캔들 조회']+=1
+    candidates.sort(key=lambda r:(r['m'] in hist and epoch-hist[r['m']]['time']<900,r['score'],r['ratio']),reverse=True)
+    try:btc=float(v.api('ticker',markets='KRW-BTC')[0]['signed_change_rate'])
+    except Exception:btc=None
+    out=[]
+    for r in candidates[:16]:
+        m=r['m']; prev=hist.get(m,{})
+        try:
+            time.sleep(.2); f=flow_sample(m,v.utcnow())
+            if not f:errors['체결 표본 부족']+=1;continue
+            b=book(m); px=b['ask']; consecutive=0<epoch-prev.get('time',0)<=900
+            strong=f['buy']>=.55 and f['net']>=.10 and (f['repeat']>=2 or (f['large'] or 0)>=.55)
+            early_ok=r['score']>=3 and r['flags']['횡보'] and (r['flags']['OBV 유입'] or f['absorb'])
+            wall=wall_change(prev.get('book'),b)
+            if f['buy']<.40 and consecutive:stage='분배·이탈 의심'
+            elif px>r['resistance']*1.003 and strong:stage='상승 돌파 관찰'
+            elif early_ok and strong and consecutive and prev.get('strong'):stage='매집 강화 의심'
+            elif early_ok and strong:stage='초기 매집 의심'
+            elif early_ok:stage='초기 관찰 (수급 확인 필요)'
+            else:continue
+            duration=(epoch-prev.get('since',epoch))/60 if consecutive and prev.get('stage')==stage else 0
+            hist[m]={'time':epoch,'since':epoch-duration*60,'stage':stage,'strong':strong,'book':b}
+            # Do not chase: reference range derived from completed bars, not shifted upward to current ask.
+            lo=r['support']; hi=min(r['resistance'],r['px']*1.003)
+            risk=hi<=lo or not lo<=px<=hi or b['spread']>.004 or (btc is not None and btc<-.03) or f['partial'] or wall
+            out.append(dict(m=m,r=r,f=f,b=b,stage=stage,duration=duration,wall=wall,lo=lo,hi=hi,risk=risk))
+        except Exception:errors['수급/호가 조회']+=1
+    out.sort(key=lambda x:(x['stage']=='분배·이탈 의심',x['stage']=='매집 강화 의심',x['r']['score'],x['f']['net']),reverse=True)
+    messages=[]
+    for x in out[:5]:
+        m=x['m']; r=x['r']; f=x['f']; stage=x['stage']
+        try: b=book(m) # recheck immediately before composing alert
+        except Exception:errors['발송 전 호가']+=1;continue
+        px=b['ask']; lo=x['lo']; hi=x['hi']; risk=x['risk'] or not lo<=px<=hi or b['spread']>.004 or stage=='분배·이탈 의심'
+        large='표본 없음' if f['large'] is None else f"{f['large']:.1%}"
+        text=f"{label(m)} | {stage} | {r['score']}/5\n매도호가 {v.fmt(px)}원 / 30분 {r['change']:+.2%}\n거래대금 {r['ratio']:.1f}배 / 매수 {f['buy']:.1%} / 대형매수 {large}\n표본 CVD(원화 순체결대금) {f['cvd']:+,.0f}원 / 대형매수 관측 {f['repeat']}개 분 / {f['n']}체결"
+        text+=f"\n같은 단계 관측 {x['duration']:.0f}분 / 스프레드 {b['spread']:.2%}\n지지 {v.fmt(lo)} / 저항 {v.fmt(r['resistance'])}원"
+        if hi>lo:text+=f"\n관찰 가격 {v.fmt(lo)}~{v.fmt(hi)}원 / 상한 초과 추격 주의"
+        text+='\n'+('진입 보류/위험 확인' if risk else '가격 범위 내 관찰 (매수 확정 아님)')+' / 신호 유효 다음 탐색까지(최대 5분), 호가 변동 가능'
+        if f['partial']:text+='\n체결 500건 제한: 5분 전체 미포함'
+        if f['absorb']:text+='\n매도 물량 흡수 가능성'
+        if x['wall']:text+='\n동일 호가 매수벽 감소: 체결/취소 구분 불가'
+        messages.append(text)
+        if stage in ('초기 매집 의심','매집 강화 의심','상승 돌파 관찰') and not any(a['m']==m and epoch-a['time']<1800 for a in z['signals']):
+            z['signals'].append({'m':m,'time':time.time(),'px':px,'stage':stage,'returns':{}})
+    z['watch']={m:r for m,r in hist.items() if epoch-r['time']<3600}; z['latest']=messages; z['latest_time']=now.isoformat(); v.save(s)
+    telegram(f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(out)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
+
+def main():
+    if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'):raise SystemExit('텔레그램 환경변수 누락')
+    NAMES.update({a['market']:a for a in v.api('market/all',is_details='true') if a['market'].startswith('KRW-')}); v.telegram=telegram
+    # Extend existing authorized command handler without replacing its chat allowlist.
+    previous_report=old.report
+    old.report=lambda state: previous_report(state)+'\n\n'+stats_text(state.get('v20',{}))
+    original_analysis=old.analysis
+    def analysis(symbol,cost=None):
+        # Accept Korean name as well as ticker for a unique KRW market.
+        matches=[m[4:] for m,a in NAMES.items() if a.get('korean_name')==symbol]
+        if len(matches)==1:symbol=matches[0]
+        result=original_analysis(symbol,cost)
+        m='KRW-'+symbol
+        if m not in NAMES or v.warning(NAMES[m]):return result
+        try:
+            f=flow_sample(m,v.utcnow()); b=book(m)
+            if f:result+=f'\nV20 최근 체결 표본: 순체결대금 {f["cvd"]:+,.0f}원 / 매수 {f["buy"]:.1%} / 대형매수 관측 {f["repeat"]}개 분 / 최신 매도호가 {v.fmt(b["ask"])}원'+(' / 5분 일부 표본' if f['partial'] else '')
+        except Exception:result+='\nV20 추가 수급 조회 실패'
+        return result
+    old.analysis=analysis
+    # Extend /추천 output using the existing Telegram sender.
+    def command_sender(text):
+        if str(text).startswith('최근 관찰 후보'):
+            z=v.load_state().get('v20',{})
+            text+='\n\nV20 초기 신호 | '+z.get('latest_time','기록 없음')+'\n'+'\n\n'.join(z.get('latest',[])[:3])
+        telegram(text)
+    v.telegram=command_sender
+    try:old.commands()
+    finally:v.telegram=telegram; old.report=previous_report; old.analysis=original_analysis
+    slot=int(v.utcnow().timestamp()//900)
+    scan()
+    s=v.load_state()
+    if s.get('v20_last_full_slot')!=slot:
+        old.run_scan(); s=v.load_state(); s['v20_last_full_slot']=slot; v.save(s)
+
+if __name__=='__main__':main()
