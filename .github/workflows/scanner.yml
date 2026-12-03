@@ -1,4 +1,4 @@
-name: Upbit V18 Scanner
+name: Upbit V20 Scanner
 
 on:
   workflow_dispatch:
@@ -25,11 +25,11 @@ jobs:
       - name: Install packages
         run: pip install requests numpy pandas
 
-      - name: Run V18 scanner
+      - name: Run V20 scanner
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python v18.py
+        run: python v20.py
 
       - name: Save paper trading records
         if: ${{ !cancelled() }}
@@ -39,7 +39,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add v17_state.json
             if ! git diff --cached --quiet; then
-              git commit -m "Update V18 paper trading records"
+              git commit -m "Update V20 records"
               git pull --rebase origin main
               git push
             fi
