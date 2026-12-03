@@ -23,6 +23,38 @@ def telegram(text):
         chunk+=line+'\n'
     if chunk.strip(): SEND(chunk.strip())
 
+def compact_report(early_text, full_text=None):
+    """Keep original calculation/state, compact scheduled notifications only."""
+    lines=early_text.splitlines()
+    head=lines[0].replace('V20 초기 매집 탐색','V20 통합 탐색')
+    out=[head]+lines[1:3]
+    blocks=early_text.split('\n\n')[1:]
+    # Preserve risk flags; prioritize accumulation, never call a watch an entry.
+    def priority(block):
+        first=block.splitlines()[0]
+        return 0 if '매집 강화 의심' in first else 1 if '초기 매집 의심' in first else 2 if '상승 돌파' in first else 3 if '분배·이탈' in first else 4
+    blocks.sort(key=priority)
+    for block in blocks[:3]:
+        a=block.splitlines()
+        if len(a)<4: continue
+        out+=['',a[0],a[1],a[2],a[3].split(' / 대형매수 관측')[0]+(' / '+a[3].rsplit(' / ',1)[-1] if ' / 대형매수 관측' in a[3] else '')]
+        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('관찰 가격','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
+    if not blocks: out+=['초기 신호 없음']
+    if full_text:
+        out+=['','정밀 분석 (15분)']
+        for l in full_text.splitlines():
+            if l.startswith(('수급 ','V18 병행 모의 연구','신규 모의진입')):
+                out.append(l.replace('V18 병행 모의 연구','완화형'))
+        if '관찰 상위 3개 (매수 추천 아님)' in full_text:
+            part=full_text.split('관찰 상위 3개 (매수 추천 아님)',1)[1].strip().split('\n\n')[0]
+            a=part.splitlines()
+            if a:
+                out+=['','정밀 관찰 1순위: '+a[0]]
+                out += [l for l in a[1:] if l.startswith(('가상 진입','가상 기준','대기:','완화형 조건'))]
+    out+=['','초기 신호: 다음 탐색까지 참고 · 호가 변동 가능','상세: /분석 종목명 · /추천 · /수익률']
+    return '\n'.join(out)
+
+
 def early(m,now):
     rows=v.api('candles/minutes/5',market=m,count=50)
     rows=sorted((r for r in rows if v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC')<now.floor('5min')),key=lambda r:r['candle_date_time_utc'])[-48:]
@@ -153,7 +185,7 @@ def scan():
         if stage in ('초기 매집 의심','매집 강화 의심','상승 돌파 관찰') and not any(a['m']==m and epoch-a['time']<1800 for a in z['signals']):
             z['signals'].append({'m':m,'time':time.time(),'px':px,'stage':stage,'returns':{}})
     z['watch']={m:r for m,r in hist.items() if epoch-r['time']<3600}; z['latest']=messages; z['latest_time']=now.isoformat(); v.save(s)
-    telegram(f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(out)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
+    return (f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(out)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
 
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'):raise SystemExit('텔레그램 환경변수 누락')
@@ -185,9 +217,18 @@ def main():
     try:old.commands()
     finally:v.telegram=telegram; old.report=previous_report; old.analysis=original_analysis
     slot=int(v.utcnow().timestamp()//900)
-    scan()
-    s=v.load_state()
+    early_text=scan()
+    s=v.load_state(); full_text=None
     if s.get('v20_last_full_slot')!=slot:
-        old.run_scan(); s=v.load_state(); s['v20_last_full_slot']=slot; v.save(s)
+        captured=[]
+        v.telegram=captured.append
+        try:
+            old.run_scan(); s=v.load_state(); s['v20_last_full_slot']=slot; v.save(s)
+            full_text='\n'.join(map(str,captured))
+        except Exception:
+            telegram(compact_report(early_text)+'\n정밀 분석 실패: 실행 기록 확인')
+            raise
+        finally: v.telegram=telegram
+    telegram(compact_report(early_text,full_text))
 
 if __name__=='__main__':main()
