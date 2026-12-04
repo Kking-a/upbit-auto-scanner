@@ -38,12 +38,14 @@ def compact_report(early_text, full_text=None):
         a=block.splitlines()
         if len(a)<4: continue
         out+=['',a[0],a[1],a[2],a[3].split(' / 대형매수 관측')[0]+(' / '+a[3].rsplit(' / ',1)[-1] if ' / 대형매수 관측' in a[3] else '')]
-        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('추천 매수가','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
+        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('추천 매수가','매도 기준','1차 목표가','2차 목표가','손절가','예상 도달','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
     if not blocks: out+=['매집 후보 0건']
+    for line in lines:
+        if line.startswith('모의 보유'): out.append(line)
     if full_text:
         out+=['','정밀 분석 (15분)']
         for l in full_text.splitlines():
-            if l.startswith(('V18 병행 모의 연구','신규 모의진입')):
+            if l.startswith(('V18 병행 모의 연구','신규 모의진입','모의매매 종료')):
                 out.append(l.replace('V18 병행 모의 연구','완화형'))
     out+=['','초기 신호: 다음 탐색까지 참고 · 호가 변동 가능','상세: /분석 종목명 · /추천 · /수익률']
     return '\n'.join(out)
@@ -124,6 +126,44 @@ def stats_text(z):
         lines.append(f'{h}분: {len(vals)}건 / 평균 {st.mean(vals):+.2%} / 상승 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else f'{h}분: 관측 부족')
     return 'V20 신호 이후 가격 변화 (체결·수수료 미반영, 7일 기록)\n'+'\n'.join(lines)
 
+def exit_plan(r, entry):
+    # Research-only scenario: support-based stop; 1R and 2R targets.
+    stop=r['support']*.995
+    risk=entry-stop
+    if not (0<stop<entry) or risk/entry>.04:
+        return ['매도 기준: 산출 보류 (위험 범위 초과)']
+    t1=max(r['resistance'],entry+risk); t2=max(t1+risk,entry+2*risk)
+    fee=.0005  # assumed per-side fee, not account-specific
+    net=lambda p:p*(1-fee)/(entry*(1+fee))-1
+    return [f'매도 기준 (가상 진입 {v.fmt(entry)}원 / 수수료 편도 0.05% 가정)',
+            f'1차 목표가 {v.fmt(t1)}원 ({net(t1):+.2%} 순수익 추정)',
+            f'2차 목표가 {v.fmt(t2)}원 ({net(t2):+.2%} 순수익 추정)',
+            f'손절가 {v.fmt(stop)}원 ({net(stop):+.2%} 추정)',
+            '예상 도달 시간: 검증 부족 / 24시간 재평가, 최대 48시간 기준']
+
+
+def holding_alerts(s):
+    # Existing paper positions only; no account access or order execution.
+    lines=[]
+    for group,positions in [('V17',s.get('open',{})),('V18',s.get('v18_relaxed',{}).get('open',{}))]:
+        for m,p in positions.items():
+            try:
+                b=book(m); bid=b['bid']; f=flow_sample(m,v.utcnow())
+                age=(v.utcnow()-v.pd.Timestamp(p['time'])).total_seconds()/3600
+                if bid<=float(p['stop']): status='손절 기준 도달'
+                elif bid>=float(p['t2']): status='2차 익절 기준 도달'
+                elif age>=48: status='48시간 청산 기준 도달'
+                elif bid>=float(p['t1']) and not p.get('first'): status='1차 익절 기준 도달'
+                elif not f or f['partial']: status='수급 판단 보류 (표본 부족)'
+                elif f['buy']<.40 and f['net']<0: status='분배·이탈 의심 / 매도 경고'
+                elif f['buy']<.50: status='매수세 약화 / 매도 검토'
+                elif age>=24: status='24시간 경과 / 재평가'
+                else: status='보유 관찰'
+                lines.append(f'모의 보유 {group} {label(m)} | {status} | 매수호가 {v.fmt(bid)}원 / 목표1 {v.fmt(p["t1"])} / 목표2 {v.fmt(p["t2"])} / 손절 {v.fmt(p["stop"])}')
+            except Exception: lines.append(f'모의 보유 {group} {label(m)} | 조회 실패 / 판단 보류')
+    return lines
+
+
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); hist=z.setdefault('watch',{}); update_tracking(z,epoch)
     candidates=[]; errors=Counter(); checked=0
@@ -173,6 +213,10 @@ def scan():
         text+=f"\n같은 단계 관측 {x['duration']:.0f}분 / 스프레드 {b['spread']:.2%}\n지지 {v.fmt(lo)} / 저항 {v.fmt(r['resistance'])}원"
         if hi>lo:
             text+=f"\n추천 매수가 (조건부) {v.fmt(lo)}~{v.fmt(hi)}원\n추격매수 금지: {v.fmt(hi)}원 초과"
+            if lo<=px<=hi:
+                text+='\n'+'\n'.join(exit_plan(r,px))
+            else:
+                text+='\n매도 기준: 진입 범위 이탈로 산출 보류'
         else:text+='\n추천 매수가 없음'
         text+='\n'+('진입 보류/위험 확인' if risk else '가격 범위 내 (매수 확정 아님)')+' / 신호 유효 다음 탐색까지(최대 15분), 호가 변동 가능'
         if f['partial']:text+='\n체결 500건 제한: 5분 전체 미포함'
@@ -227,6 +271,9 @@ def main():
             telegram(compact_report(early_text)+'\n정밀 분석 실패: 실행 기록 확인')
             raise
         finally: v.telegram=telegram
-    telegram(compact_report(early_text,full_text))
+    report=compact_report(early_text,full_text)
+    alerts=holding_alerts(v.load_state())
+    if alerts: report+='\n\n'+'\n'.join(alerts)
+    telegram(report)
 
 if __name__=='__main__':main()
