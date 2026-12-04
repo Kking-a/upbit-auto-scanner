@@ -11,6 +11,27 @@ FEE5=.0005
 TRAIL5=.02
 CAP5=5
 AUDIT_VERSION="simple5-log-v1"
+EXCLUDED_MARKETS=research.EXCLUDED_MARKETS
+EXCLUDED_NAMES={"비트토렌트","쎄타토큰","스테이터스네트워크토큰","BTT","THETA","SNT","KRW-BTT","KRW-THETA","KRW-SNT"}
+
+def excluded_text(text):
+    return any(name in str(text) for name in ("비트토렌트","쎄타토큰","스테이터스네트워크토큰")) or bool(re.search(r"(?<![A-Z0-9])(?:KRW-)?(?:BTT|THETA|SNT)(?![A-Z0-9])",str(text),re.I))
+
+def archive_excluded(s,z,now):
+    for group in (s,s.get("v18_relaxed",{}),paper5(z),research_state(z)):
+        for m,p in list(group.get("open",{}).items()):
+            if m in EXCLUDED_MARKETS:
+                group.setdefault("excluded_archive",[]).append(dict(market=m,position=p,excluded_at=now,reason="user exclusion; no simulated exit"))
+                del group["open"][m]
+        for m in EXCLUDED_MARKETS:
+            group.get("watch",{}).pop(m,None)
+    q=paper5(z)
+    for key,p in list(q.get("exit_control_open",{}).items()):
+        if p["market"] in EXCLUDED_MARKETS:
+            q.setdefault("excluded_control_archive",{})[key]=dict(p,excluded_at=now)
+            del q["exit_control_open"][key]
+    for k in ("latest", "latest_compact"):
+        if k in z: z[k]=[x for x in z[k] if not excluded_text(x.get("text","") if isinstance(x,dict) else x)]
 
 def label(m):
     return f"{NAMES.get(m,{}).get('korean_name',m)}({m[4:]})" if m.startswith('KRW-') and m in NAMES else m
@@ -270,6 +291,7 @@ def precheck(r):
     return None
 
 def assess(r,f,b,ctx):
+    if r['m'] in EXCLUDED_MARKETS: return None,'사용자 지정 제외'
     if ctx['regime'] in ('급락','데이터 부족'): return None,'시장 급락/데이터 부족'
     if not usable_flow(f): return None,'체결 표본 부족'
     if f['buy']<(.60 if ctx['regime']=='하락' else .55): return None,'매수세 부족/분배 의심'
@@ -286,8 +308,8 @@ def assess(r,f,b,ctx):
     return dict(entry=px,stop=stop,t1=t1,t2=t2,upper=upper),None
 
 def summary(z):
-    q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5']
-    active=sum(p.get('strategy')=='simple5' for p in q['open'].values())
+    q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5' and x.get('m') not in EXCLUDED_MARKETS]
+    active=sum(p.get('strategy')=='simple5' for m,p in q['open'].items() if m not in EXCLUDED_MARKETS)
     return f'간결형 모의 | 보유 {active} / 종료 {len(vals)}'+(f' / 평균 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족')
 
 def entry_range_text(lev):
@@ -348,6 +370,7 @@ def compact_notification(ctx,compact,events):
 
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); q=paper5(z)
+    archive_excluded(s,z,epoch)
     ctx=market_context(now); events=update_paper5(z,epoch,ctx); events+=research_update(z,epoch,ctx)
     # Retire old independent entry engines but continue their existing positions.
     for group in (s,s.get('v18_relaxed',{})):
@@ -356,7 +379,7 @@ def scan():
             except Exception: events.append('기존 모의 보유 조회 실패')
     counts=Counter(); ranked=[]; total=0; analyzed=0; charts={}; observations={}
     for m,info in NAMES.items():
-        if v.warning(info): continue
+        if m in EXCLUDED_MARKETS or v.warning(info): continue
         total+=1
         try:
             time.sleep(.2); r=early(m,v.utcnow())
@@ -430,9 +453,11 @@ def main():
     old_report=old.report; old_analysis=old.analysis
     old.report=lambda s: old_report(s)+'\n'+summary(s.get('v20',{}))+'\n상세 분석 기록 '+str(len(s.get('v20',{}).get('analysis_log',{}).get('trades',[])))+'건'
     def analysis(symbol,cost=None):
+        if symbol.upper() in EXCLUDED_NAMES: return '사용자 지정 제외 종목: 분석 및 추천 제외'
         matches=[m for m,a in NAMES.items() if a.get('korean_name')==symbol or m[4:]==symbol.upper()]
         if len(matches)!=1: return '종목명 또는 코드를 확인하세요.'
         m=matches[0]
+        if m in EXCLUDED_MARKETS: return '사용자 지정 제외 종목: 분석 및 추천 제외'
         if v.warning(NAMES[m]): return '유의 종목: 신규 분석 제외'
         try:
             r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow()); b=book(m); ctx=market_context(v.utcnow())
@@ -448,6 +473,7 @@ def main():
             z=v.load_state().get('v20',{})
             items=z.get('latest_compact')
             candidates=([x['text'] for x in items if x['new']]+[x['text'] for x in items if not x['new']]) if items is not None else z.get('latest',[])
+            candidates=[x for x in candidates if not excluded_text(x)]
             text='최근 모의 후보 (저장 시점 '+z.get('latest_time','없음')+')\n'+('\n\n'.join(candidates[:10]) or '후보 없음')+'\n저장 시점 기준 · 현재 호가 재확인 필요 · 실제 주문 없음'
         telegram(text)
     v.telegram=command_sender
