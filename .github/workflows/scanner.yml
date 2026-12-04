@@ -58,6 +58,31 @@ jobs:
           print('Exit policy checks passed')
           PY
 
+      - name: Verify unexpected-move research
+        run: |
+          python - <<'PY'
+          import json, tempfile
+          from pathlib import Path
+          import research_v1 as r
+          with tempfile.TemporaryDirectory() as d:
+              r.ROOT=Path(d)
+              m="KRW-TEST"
+              charts={m:(None,"missing chart"),"KRW-BTT":(None,"excluded")}
+              ctx={"regime":"혼조"}
+              def quotes(at,mid):
+                  return {k:{"at":at,"bid":mid,"ask":mid,"spread":0} for k in charts}
+              for at,mid in [(3600,100),(3900,104),(4200,104)]:
+                  r.shock_study({},quotes(at,mid),charts,{},ctx,at,lambda f:False)
+              events=[json.loads(line) for p in r.ROOT.glob("shock-events-*.jsonl") for line in p.read_text().splitlines()]
+              coverage=[json.loads(line) for p in r.ROOT.glob("shock-coverage-*.jsonl") for line in p.read_text().splitlines()]
+              assert len(events)==1 and events[0]["m"]==m and events[0]["baseline"]["signal_state"]=="chart_rejected"
+              assert events[0]["move_mid"]>=.03
+              assert coverage[-1]["counts"]["5:chart_rejected"]["observed"]==1
+              assert coverage[-1]["counts"]["5:chart_rejected"]["up3"]==0
+              assert "KRW-BTT" not in json.loads((r.ROOT/"shock_history.json").read_text())
+          print("Unexpected move research checks passed")
+          PY
+
       - name: Run V20 scanner
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
