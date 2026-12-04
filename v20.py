@@ -3,6 +3,7 @@ import os, re, time, statistics as st, math
 from collections import Counter
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import v18 as old
+import research_v1 as research
 v=old.v
 NAMES={}
 SEND=v.telegram
@@ -314,17 +315,17 @@ def scan():
         if group.get('open'):
             try: v.update_positions(group,v.orderbooks(list(group['open'])),v.utcnow(),events)
             except Exception: events.append('기존 모의 보유 조회 실패')
-    counts=Counter(); ranked=[]; total=0; analyzed=0
+    counts=Counter(); ranked=[]; total=0; analyzed=0; charts={}; observations={}
     for m,info in NAMES.items():
         if v.warning(info): continue
         total+=1
         try:
             time.sleep(.2); r=early(m,v.utcnow())
-            if not r: counts['거래봉 부족']+=1; continue
-            analyzed+=1; why=precheck(r)
+            if not r: charts[m]=(None,'거래봉 부족'); counts['거래봉 부족']+=1; continue
+            analyzed+=1; why=precheck(r); charts[m]=(r,why)
             if why: counts[why]+=1; continue
             ranked.append(r)
-        except Exception: counts['캔들 조회 실패']+=1
+        except Exception: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
@@ -337,6 +338,7 @@ def scan():
             time.sleep(.2); f=flow_sample(m,v.utcnow()); b=book(m)
             if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
             lev,why=assess(r,f,b,ctx)
+            observations[m]=(f,b,lev,why)
             if why: counts[why]+=1; continue
             qualified+=1; text=describe(r,f,lev); messages.append(text)
             if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
@@ -366,6 +368,15 @@ def scan():
     log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
     z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx
     z['latest_compact']=compact; v.save(s)
+    # Preserve live paper state even if independent research fails.
+    try:
+        rs,quotes=research.start(v,charts,time.time(),ctx)
+        research.advance(rs,quotes,time.time())
+        research.sample(rs,quotes,charts,observations,ctx,v,flow_sample,assess,usable_flow)
+        research.save(rs)
+        print('Research active:',len(rs['active']))
+    except Exception as exc:
+        print('Research collection failed:',type(exc).__name__,str(exc)[:160])
     return compact_notification(ctx,compact,events)
 
 def main():
