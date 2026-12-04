@@ -83,6 +83,42 @@ jobs:
           print("Unexpected move research checks passed")
           PY
 
+      - name: Verify quote validation and lookup diagnostics
+        run: |
+          python - <<'PY'
+          import ast, math
+          from pathlib import Path
+          tree=ast.parse(Path('v20.py').read_text())
+          names={'BookDataError','validate_book','book','record_lookup_failure','clear_lookup_failure'}
+          selected=ast.Module(body=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.ClassDef)) and n.name in names],type_ignores=[])
+          ns={'math':math}
+          exec(compile(selected,'v20-quote-test','exec'),ns)
+          valid=dict(timestamp=100000,orderbook_units=[dict(ask_price=101,bid_price=100,bid_size=1)])
+          assert ns['validate_book'](valid,100)['bid']==100
+          for bad,now in [(None,100),(valid,146),(dict(valid,orderbook_units=[]),100),(dict(valid,orderbook_units=[dict(ask_price=99,bid_price=100,bid_size=1)]),100)]:
+              try: ns['validate_book'](bad,now)
+              except ns['BookDataError']: pass
+              else: raise AssertionError('invalid quote accepted')
+          class FakeClock:
+              def time(self): return 100
+              def sleep(self,n): pass
+          class FakeAPI:
+              def __init__(self): self.calls=0
+              def orderbooks(self,markets):
+                  self.calls+=1
+                  return {} if self.calls==1 else {markets[0]:valid}
+          ns.update(time=FakeClock(),v=FakeAPI())
+          assert ns['book']('KRW-TEST')['bid']==100 and ns['v'].calls==2
+          z={}
+          e=ns['BookDataError']('missing')
+          ns['record_lookup_failure'](z,'KRW-TEST','호가',e,100)
+          ns['record_lookup_failure'](z,'KRW-TEST','호가',e,101)
+          assert z['lookup_errors']['KRW-TEST']['consecutive']==2
+          ns['clear_lookup_failure'](z,'KRW-TEST')
+          assert z['lookup_errors']['KRW-TEST']['consecutive']==0 and z['lookup_errors']['KRW-TEST']['total']==2
+          print('Quote and diagnostics checks passed')
+          PY
+
       - name: Run V20 scanner
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
