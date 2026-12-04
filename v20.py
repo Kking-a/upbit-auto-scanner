@@ -26,9 +26,9 @@ def telegram(text):
 def compact_report(early_text, full_text=None):
     """Keep original calculation/state, compact scheduled notifications only."""
     lines=early_text.splitlines()
-    head=lines[0].replace('V20 초기 매집 탐색','V20 10% 목표 탐색')
-    out=[head]+lines[1:3]
-    blocks=[b for b in early_text.split('\n\n')[1:] if any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
+    head=lines[0].replace('V20 초기 매집 탐색','V20 10% 목표 탐색 (누락봉 개선)')
+    out=[head]+lines[1:4]
+    blocks=[b for b in early_text.split('\n\n')[1:] if b.strip() and any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
     # Preserve risk flags; prioritize accumulation, never call a watch an entry.
     def priority(block):
         first=block.splitlines()[0]
@@ -38,7 +38,7 @@ def compact_report(early_text, full_text=None):
         a=block.splitlines()
         if len(a)<4: continue
         out+=['',a[0],a[1],a[2],a[3].split(' / 대형매수 관측')[0]+(' / '+a[3].rsplit(' / ',1)[-1] if ' / 대형매수 관측' in a[3] else '')]
-        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('추천 매수가','매도 기준','1차 목표가','2차 목표가','손절가','손익비','예상 도달','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
+        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('실제 거래봉','추천 매수가','매도 기준','1차 목표가','2차 목표가','손절가','손익비','예상 도달','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
     if not blocks: out+=['10% 조건 후보 0건']
     for line in lines:
         if line.startswith('모의 보유'): out.append(line)
@@ -51,20 +51,41 @@ def compact_report(early_text, full_text=None):
     return '\n'.join(out)
 
 
+def regular_bars(m, now, minutes, count, min_real, max_gap, recent_real=0):
+    # Upbit omits intervals without trades. Fill only after an observed close;
+    # synthetic intervals have zero volume/value and never create new highs.
+    step=v.pd.Timedelta(minutes=minutes); end=now.floor(f'{minutes}min'); start=end-count*step
+    rows=v.api(f'candles/minutes/{minutes}',market=m,count=200)
+    by={v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC'):r for r in rows}
+    actual={t:r for t,r in by.items() if start<=t<end and t==t.floor(f'{minutes}min')}
+    if len(actual)<min_real or (recent_real and sum(t>=end-6*step for t in actual)<recent_real):return None
+    previous=[t for t in by if t<start]; last=float(by[max(previous)]['trade_price']) if previous else None
+    result=[]; gap=0
+    for i in range(count):
+        t=start+i*step
+        if t in actual:
+            r=actual[t]; last=float(r['trade_price']); gap=0; result.append(dict(r, synthetic=False))
+        else:
+            gap+=1
+            if last is None or gap>max_gap:return None
+            result.append(dict(trade_price=last,high_price=last,low_price=last,candle_acc_trade_volume=0,candle_acc_trade_price=0,synthetic=True))
+    if not all(math.isfinite(float(r[k])) and float(r[k])>0 for r in result for k in ('trade_price','high_price','low_price')):return None
+    return result
+
+
 def early(m,now):
-    rows=v.api('candles/minutes/5',market=m,count=50)
-    rows=sorted((r for r in rows if v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC')<now.floor('5min')),key=lambda r:r['candle_date_time_utc'])[-48:]
-    if len(rows)<48: return None
-    ts=[v.pd.Timestamp(r['candle_date_time_utc'],tz='UTC') for r in rows]
-    if ts[-1]!=now.floor('5min')-v.pd.Timedelta(minutes=5) or any((b-a).total_seconds()!=300 for a,b in zip(ts,ts[1:])): return None
+    rows=regular_bars(m,now,5,48,24,6,4)
+    if rows is None:return None
+    # Keep low-liquidity and stale markets out; require trades in latest 10 min.
+    if all(r['synthetic'] for r in rows[-2:]):return None
     p=[float(r['trade_price']) for r in rows]; vol=[float(r['candle_acc_trade_volume']) for r in rows]; cash=[float(r['candle_acc_trade_price']) for r in rows]
     hi=[float(r['high_price']) for r in rows]; lo=[float(r['low_price']) for r in rows]
-    if min(p)<=0 or min(lo)<=0 or st.median(cash[:-6])<=0: return None
+    if min(p)<=0 or min(lo)<=0 or st.median([x for x in cash[:-6] if x>0] or [0])<=0: return None
     change=p[-1]/p[-7]-1; band=max(hi[-6:])/min(lo[-6:])-1
     prior=max(hi[-18:-6])/min(lo[-18:-6])-1
-    ratio=st.mean(cash[-6:])/st.median(cash[:-6]); obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(len(p)-6,len(p)))/max(sum(vol[-6:]),1e-12)
+    ratio=st.mean(cash[-6:])/st.median([x for x in cash[:-6] if x>0]); obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(len(p)-6,len(p)))/max(sum(vol[-6:]),1e-12)
     flags={'거래대금 증가':ratio>=1.3,'OBV 유입':obv>=.15,'변동성 수축':band<=prior*.75,'저점 상승':min(lo[-3:])>=min(lo[-6:-3]),'횡보':abs(change)<=.012 and band<=.025}
-    return dict(m=m,score=sum(flags.values()),flags=flags,ratio=ratio,obv=obv,change=change,px=p[-1],support=min(lo[-6:]),resistance=max(hi[-18:-6]))
+    return dict(m=m,real_bars=sum(not x['synthetic'] for x in rows),score=sum(flags.values()),flags=flags,ratio=ratio,obv=obv,change=change,px=p[-1],support=min(lo[-6:]),resistance=max(hi[-18:-6]))
 
 def flow_sample(m,now):
     rows=v.api('trades/ticks',market=m,count=500)
@@ -133,16 +154,14 @@ def exit_plan(r, entry):
     stop=r['support']*.995
     if not 0<stop<entry or net(stop)<-.04: return None
     now=v.utcnow().floor('h')
-    rows=v.api('candles/minutes/60',market=r['m'],count=169)
-    rows=sorted((x for x in rows if v.pd.Timestamp(x['candle_date_time_utc'],tz='UTC')<now),key=lambda x:x['candle_date_time_utc'])[-168:]
-    ts=[v.pd.Timestamp(x['candle_date_time_utc'],tz='UTC') for x in rows]
-    if len(rows)<168 or ts[-1]!=now-v.pd.Timedelta(hours=1) or any((b-a).total_seconds()!=3600 for a,b in zip(ts,ts[1:])): return None
+    rows=regular_bars(r['m'],now,60,168,126,6)
+    if rows is None:return None
     highs=[float(x['high_price']) for x in rows]; lows=[float(x['low_price']) for x in rows]
     # Require past 48h upward excursion, with low occurring before high.
-    excursions=[max(highs[i+1:i+48])/lows[i]-1 for i in range(len(rows)-47) if lows[i]>0]
+    excursions=[max(highs[i+1:i+48])/lows[i]-1 for i in range(len(rows)-47) if lows[i]>0 and not rows[i]['synthetic']]
     if not excursions or max(excursions)<.10: return None
     # Use observed swing highs only, rather than multiplying entry by 1.10.
-    levels=sorted(set(highs[i] for i in range(1,len(highs)-1) if highs[i]>=highs[i-1] and highs[i]>=highs[i+1] and highs[i]>entry))
+    levels=sorted(set(highs[i] for i in range(1,len(highs)-1) if not rows[i]['synthetic'] and highs[i]>=highs[i-1] and highs[i]>=highs[i+1] and highs[i]>entry))
     first=[p for p in levels if net(p)>=.05]
     if not first:return None
     t1=first[0]
@@ -181,13 +200,16 @@ def holding_alerts(s):
 
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); hist=z.setdefault('watch',{}); update_tracking(z,epoch)
-    candidates=[]; errors=Counter(); checked=0
+    candidates=[]; errors=Counter(); checked=0; analyzed=0; filled=0
     for m,info in NAMES.items():
         if v.warning(info):continue
         try:
             time.sleep(.20); r=early(m,now); checked+=1
+            if r:
+                analyzed+=1
+                if r['real_bars']<48:filled+=1
             if r and (r['score']>=3 and r['flags']['횡보'] or m in hist and epoch-hist[m]['time']<1800):candidates.append(r)
-            elif r is None:errors['연속봉 부족']+=1
+            elif r is None:errors['거래봉 부족/저유동성']+=1
         except Exception:errors['캔들 조회']+=1
     candidates.sort(key=lambda r:(r['m'] in hist and epoch-hist[r['m']]['time']<900,r['score'],r['ratio']),reverse=True)
     try:btc=float(v.api('ticker',markets='KRW-BTC')[0]['signed_change_rate'])
@@ -234,6 +256,7 @@ def scan():
         large='표본 없음' if f['large'] is None else f"{f['large']:.1%}"
         text=f"{label(m)} | {stage} | {r['score']}/5\n매도호가 {v.fmt(px)}원 / 30분 {r['change']:+.2%}\n거래대금 {r['ratio']:.1f}배 / 매수 {f['buy']:.1%} / 대형매수 {large}\n표본 CVD(원화 순체결대금) {f['cvd']:+,.0f}원 / 대형매수 관측 {f['repeat']}개 분 / {f['n']}체결"
         text+=f"\n같은 단계 관측 {x['duration']:.0f}분 / 스프레드 {b['spread']:.2%}\n지지 {v.fmt(lo)} / 저항 {v.fmt(r['resistance'])}원"
+        text+=f"\n실제 거래봉 {r['real_bars']}/48 (나머지 무거래 보정)"
         if hi>lo:
             text+=f"\n추천 매수가 (조건부) {v.fmt(lo)}~{v.fmt(hi)}원\n추격매수 금지: {v.fmt(hi)}원 초과"
             if lo<=px<=hi:
@@ -249,7 +272,7 @@ def scan():
         if stage in ('초기 매집 의심','매집 강화 의심','상승 돌파 관찰') and not any(a['m']==m and epoch-a['time']<1800 for a in z['signals']):
             z['signals'].append({'m':m,'time':time.time(),'px':px,'stage':stage,'returns':{}})
     z['watch']={m:r for m,r in hist.items() if epoch-r['time']<3600}; z['latest']=messages; z['latest_time']=now.isoformat(); v.save(s)
-    return (f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(messages)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
+    return (f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(messages)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+f'\n분석 가능 {analyzed}종목 / 무거래봉 보정 {filled}종목'+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
 
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'):raise SystemExit('텔레그램 환경변수 누락')
