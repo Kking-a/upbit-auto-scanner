@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - '.github/workflows/historical-backtest.yml'
+      - 'historical_backtest.py'
   schedule:
     - cron: '23 8 * * *'
 permissions:
@@ -54,6 +55,16 @@ jobs:
           python-version: '3.11'
       - run: pip install 'numpy<3' 'pandas<3' requests
       - run: python -m py_compile historical_backtest.py
+      - name: Verify result serialization before download
+        run: |
+          python - <<'PY'
+          import json
+          from historical_backtest import summarize
+          rows = [['relaxed', .03, .02, 24, 'train', 'up', 0, 300, .03, 'target'], ['relaxed', .03, .02, 24, 'train', 'up', 300, 600, None, 'unobservable']]
+          result = summarize(rows)
+          assert result[0]['n'] == 1 and result[0]['unobservable'] == 1
+          json.dumps(result, allow_nan=False)
+          PY
       - name: Historical candles only
         run: python historical_backtest.py --days ${{ needs.plan.outputs.days }} --end ${{ needs.plan.outputs.end }} --shards 10 --shard ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
