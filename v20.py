@@ -110,7 +110,21 @@ def paper5_step(p, bid, f, now):
     weak=bool(f and usable_flow(f) and f['buy']<.50)
     if bid<=p['stop']: return '손절 기준 도달',True
     if age>=48: return '48시간 제한 청산',True
-    if f and usable_flow(f) and f['buy']<.40 and f['net']<0: return '분배·이탈 의심 청산',True
+    distribution=bool(f and usable_flow(f) and f['buy']<.40 and f['net']<0)
+    if p.get('exit_policy')=='confirmed_v2' and not p.get('first') and not p.get('trail'):
+        # A single five-minute imbalance is not sufficient to exit a swing trade.
+        # Hard stop and the 48-hour deadline above remain unconditional.
+        if distribution and not f.get('partial',True):
+            prior=p.get('distribution_check')
+            repeated=bool(prior and 300<=now-prior['at']<=2700)
+            if age>=1 and repeated and bid<p['entry'] and bid<=prior['bid']:
+                return '연속 분배·가격 약세 확인 청산',True
+            if not prior or now-prior['at']>=300:
+                p['distribution_check']={'at':now,'bid':bid}
+        else:
+            p.pop('distribution_check',None)
+    elif distribution:
+        return '분배·이탈 의심 청산',True
     if p.get('trail'):
         if bid<=p['peak']*(1-TRAIL5): return '고점 대비 2% 하락 / 잔량 익절 또는 종료',True
         if weak: return '매수세 약화 / 잔량 종료',True
@@ -129,13 +143,36 @@ def paper5_step(p, bid, f, now):
     if age>=24: return '24시간 경과 / 재평가',False
     return '보유 관찰',False
 
+def update_exit_controls(q, observations, now):
+    # Identical paper entries, original exit rules, separate ledger; never send alerts or orders.
+    active=q.setdefault('exit_control_open',{})
+    closed=q.setdefault('exit_control_closed',[])
+    for key,p in list(active.items()):
+        m=p['market']
+        try:
+            if m not in observations:
+                b=book(m)
+                try: f=flow_sample(m,v.utcnow())
+                except Exception: f=None
+                observations[m]=(b['bid'],f)
+            bid,f=observations[m]
+            status,done=paper5_step(p,bid,f,now)
+            if done:
+                profit=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
+                closed.append(dict(pair_id=key,m=m,entry=p['entry'],entered_at=p['time'],time=now,
+                    net=profit,reason=status,exit_policy='original_v1',holding_minutes=(now-p['time'])/60))
+                del active[key]
+        except Exception as exc:
+            print('Exit control observation failed:',m,type(exc).__name__)
+
 def update_paper5(z, now, ctx=None):
-    q=paper5(z); lines=[]
+    q=paper5(z); lines=[]; observations={}
     for m,p in list(q['open'].items()):
         try:
             b=book(m); bid=b['bid']
             try: f=flow_sample(m,v.utcnow())
             except Exception: f=None
+            observations[m]=(bid,f)
             a=observe_trade(p,bid,f,now); was_first=bool(p.get('first')); was_trail=bool(p.get('trail'))
             status,close=paper5_step(p,bid,f,now)
             if not was_first and p.get('first'): a['first_exit']={'at':now,'bid':bid,'fraction':.5,'net_contribution':p['realized']}
@@ -148,12 +185,14 @@ def update_paper5(z, now, ctx=None):
                     holding_minutes=(now-p['time'])/60,exit_reason=status,net_return=profit,
                     exit_market_regime=ctx['regime'] if ctx else None,exit_market_trends=ctx.get('trends',{}) if ctx else {},
                     exit_flow=f,remaining_at_exit=p.get('remaining',1),strategy=p.get('strategy','legacy'),
-                    observed_mfe=net5(p['entry'],a['observed_max_bid']),observed_mae=net5(p['entry'],a['observed_min_bid'])))
-                q['closed'].append(dict(m=m,time=now,net=profit,reason=status,strategy=p.get('strategy','legacy'))); del q['open'][m]
+                    observed_mfe=net5(p['entry'],a['observed_max_bid']),observed_mae=net5(p['entry'],a['observed_min_bid']),
+                    exit_policy=p.get('exit_policy','original_v1'),pair_id=p.get('pair_id')))
+                q['closed'].append(dict(m=m,time=now,net=profit,reason=status,strategy=p.get('strategy','legacy'),exit_policy=p.get('exit_policy','original_v1'),pair_id=p.get('pair_id'))); del q['open'][m]
                 status+=f' / 총 순수익 추정 {profit:+.2%}'
             ret=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
             lines.append(f'모의 보유 V20-5% {label(m)} | {status} | 매수호가 {v.fmt(bid)}원 / 순수익 추정 {ret:+.2%}')
         except Exception: lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패 / 판단 보류')
+    update_exit_controls(q,observations,now)
     q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
     q['closed']=q['closed'][-1000:]
     return lines
@@ -355,6 +394,12 @@ def scan():
                 compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 조건 이탈 (이전 기준가)')))
                 continue
             ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy='simple5',audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
+            # Compare the revised exit against the original with exactly the same entry.
+            pair_id=m+':'+str(ts)
+            pos=q['open'][m]
+            pos.update(exit_policy='confirmed_v2',pair_id=pair_id)
+            q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
+                first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
             opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
         except Exception:
             counts['체결/호가 조회 실패']+=1
