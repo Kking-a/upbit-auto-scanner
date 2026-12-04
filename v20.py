@@ -9,6 +9,7 @@ SEND=v.telegram
 FEE5=.0005
 TRAIL5=.02
 CAP5=5
+AUDIT_VERSION="simple5-log-v1"
 
 def label(m):
     return f"{NAMES.get(m,{}).get('korean_name',m)}({m[4:]})" if m.startswith('KRW-') and m in NAMES else m
@@ -77,6 +78,26 @@ def book(m):
 def paper5(z):
     return z.setdefault('paper5', {'open':{}, 'closed':[], 'seen':{}})
 
+def audit_state(z):
+    return z.setdefault('analysis_log', {'version':AUDIT_VERSION,'trades':[], 'scans':[]})
+
+def entry_record(m,r,f,b,ctx,lev,ts):
+    return dict(version=AUDIT_VERSION,market=m,entered_at=ts,market_regime=ctx['regime'],
+        market_trends=ctx.get('trends',{}),entry=lev['entry'],stop=lev['stop'],t1=lev['t1'],t2=lev['t2'],
+        upper=lev['upper'],fee_per_side=FEE5,spread=b['spread'],initial_bid=b['bid'],
+        chart={k:r[k] for k in ('px','support','ratio','change','vwap','obv','rising','cash','real','range4')},
+        flow={k:f[k] for k in ('n','buy','cvd','net','large','repeat','partial','absorb','span')},
+        observed_max_bid=b['bid'],observed_min_bid=b['bid'],observations=1,last_observed_at=ts)
+
+def observe_trade(p,bid,f,now):
+    a=p.setdefault('audit',dict(version='legacy-partial',entered_at=p['time'],entry=p['entry'],
+        stop=p['stop'],t1=p['t1'],t2=p['t2'],entry_features_missing=True,observations=0))
+    a['observed_max_bid']=max(a.get('observed_max_bid',bid),bid)
+    a['observed_min_bid']=min(a.get('observed_min_bid',bid),bid)
+    a['observations']+=1
+    a['last_observed_at']=now
+    return a
+
 def net5(entry, bid):
     return bid*(1-FEE5)/(entry*(1+FEE5))-1
 
@@ -114,10 +135,19 @@ def update_paper5(z, now, ctx=None):
             b=book(m); bid=b['bid']
             try: f=flow_sample(m,v.utcnow())
             except Exception: f=None
+            a=observe_trade(p,bid,f,now); was_first=bool(p.get('first')); was_trail=bool(p.get('trail'))
             status,close=paper5_step(p,bid,f,now)
+            if not was_first and p.get('first'): a['first_exit']={'at':now,'bid':bid,'fraction':.5,'net_contribution':p['realized']}
+            if bid>=p['t2'] and 'target2_observed' not in a: a['target2_observed']={'at':now,'bid':bid}
+            if not was_trail and p.get('trail'): a['trail_started_at']=now
             if ctx and ctx['regime']=='급락' and not close: status+=' / 시장 급락 위험 경고'
             if close:
                 profit=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
+                audit_state(z)['trades'].append(dict(a,market=m,exited_at=now,exit_bid=bid,
+                    holding_minutes=(now-p['time'])/60,exit_reason=status,net_return=profit,
+                    exit_market_regime=ctx['regime'] if ctx else None,exit_market_trends=ctx.get('trends',{}) if ctx else {},
+                    exit_flow=f,remaining_at_exit=p.get('remaining',1),strategy=p.get('strategy','legacy'),
+                    observed_mfe=net5(p['entry'],a['observed_max_bid']),observed_mae=net5(p['entry'],a['observed_min_bid'])))
                 q['closed'].append(dict(m=m,time=now,net=profit,reason=status,strategy=p.get('strategy','legacy'))); del q['open'][m]
                 status+=f' / 총 순수익 추정 {profit:+.2%}'
             ret=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
@@ -178,7 +208,7 @@ def market_context(now):
     elif all(t[1]<0 for t in trends.values()): regime='하락'
     elif all(t[1]>0 for t in trends.values()): regime='상승'
     else: regime='혼조'
-    return dict(regime=regime,lines=lines,at=time.time())
+    return dict(regime=regime,lines=lines,trends=trends,at=time.time())
 
 def early(m,now):
     rows=regular_bars(m,now,5,48,24,6,4)
@@ -248,7 +278,7 @@ def scan():
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
-    messages=[]; qualified=0; opened=0
+    messages=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
     for r in selected:
         if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; continue
@@ -259,21 +289,30 @@ def scan():
             lev,why=assess(r,f,b,ctx)
             if why: counts[why]+=1; continue
             qualified+=1; text=describe(r,f,lev); messages.append(text)
-            if m in q['open'] or len(q['open'])>=CAP5 or time.time()-q['seen'].get(m,0)<3600: continue
+            if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
+                repeat_skips+=1; continue
+            if len(q['open'])>=CAP5:
+                capacity_skips+=1; continue
             # Check fresh ask and recompute all risk/targets before hypothetical fill.
             fresh=book(m); lev2,why=assess(r,f,fresh,ctx)
             if why: counts['진입 직전 '+why]+=1; continue
-            ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy='simple5'); q['seen'][m]=ts
+            ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy='simple5',audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
             opened+=1; events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
         except Exception: counts['체결/호가 조회 실패']+=1
+    log=audit_state(z)
+    log['scans'].append(dict(at=epoch,market_regime=ctx['regime'],market_trends=ctx.get('trends',{}),
+        total=total,analyzed=analyzed,prequalified=len(ranked),selected=len(selected),qualified=qualified,
+        opened=opened,capacity_skips=capacity_skips,repeat_skips=repeat_skips,rejections=dict(counts)))
+    # Keep recent scan diagnostics for 30 days, and all detailed completed trade records.
+    log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
     z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx; v.save(s)
-    return '\n'.join([f'V20 간결형 5% | {total}종목 / 분석 {analyzed}',*ctx['lines'],f"시장: {ctx['regime']} | 사전후보 {len(ranked)} / 정밀 {len(selected)} / 통과 {qualified} / 신규 모의 {opened}", '탈락: '+(', '.join(f'{k} {n}' for k,n in counts.most_common()) or '없음'),summary(z),*events, *(['','\n\n'.join(messages[:3])] if messages else []),'목표 3%·5%는 가상 기준 / 실제 주문 없음','상세: /분석 종목명 · /추천 · /수익률'])
+    return '\n'.join([f'V20 간결형 5% | {total}종목 / 분석 {analyzed}',*ctx['lines'],f"시장: {ctx['regime']} | 사전후보 {len(ranked)} / 정밀 {len(selected)} / 통과 {qualified} / 신규 모의 {opened}", '탈락: '+(', '.join(f'{k} {n}' for k,n in counts.most_common()) or '없음'),summary(z),f"분석 기록 저장 | 상세 종료 {len(log['trades'])}건",*events, *(['','\n\n'.join(messages[:3])] if messages else []),'목표 3%·5%는 가상 기준 / 실제 주문 없음','상세: /분석 종목명 · /추천 · /수익률'])
 
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'): raise SystemExit('텔레그램 환경변수 누락')
     NAMES.update({a['market']:a for a in v.api('market/all',is_details='true') if a['market'].startswith('KRW-')}); v.telegram=telegram
     old_report=old.report; old_analysis=old.analysis
-    old.report=lambda s: old_report(s)+'\n'+summary(s.get('v20',{}))
+    old.report=lambda s: old_report(s)+'\n'+summary(s.get('v20',{}))+'\n상세 분석 기록 '+str(len(s.get('v20',{}).get('analysis_log',{}).get('trades',[])))+'건'
     def analysis(symbol,cost=None):
         matches=[m for m,a in NAMES.items() if a.get('korean_name')==symbol or m[4:]==symbol.upper()]
         if len(matches)!=1: return '종목명 또는 코드를 확인하세요.'
