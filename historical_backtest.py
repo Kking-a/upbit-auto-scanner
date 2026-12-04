@@ -52,7 +52,7 @@ def fetch(m, start, end):
     if not rows:
         return pd.DataFrame()
     f = pd.DataFrame(rows)
-    f["ts"] = pd.to_datetime(f.candle_date_time_utc, utc=True).astype("int64")//10**9
+    f["ts"] = pd.to_datetime(f.candle_date_time_utc, utc=True).map(lambda x: int(x.timestamp()))
     f = f.drop_duplicates("ts").set_index("ts").sort_index()
     return f.loc[(f.index>=start)&(f.index<end),
         ["opening_price","high_price","low_price","trade_price","candle_acc_trade_price","candle_acc_trade_volume"]]
@@ -114,12 +114,17 @@ def simulate(d, x, reg, start, split, end):
                         continue
                     # Do not infer fills in missing bars. Stop first if both touch in one candle.
                     k = j+horizon-1
-                    if not np.isfinite(op[j:k+1]).all() or not np.isfinite(hi[j:k+1]).all() or not np.isfinite(lo[j:k+1]).all() or not np.isfinite(cl[j:k+1]).all():
-                        continue
+                    valid = np.isfinite(op[j:k+1]) & np.isfinite(hi[j:k+1]) & np.isfinite(lo[j:k+1]) & np.isfinite(cl[j:k+1])
+                    gaps = np.flatnonzero(~valid)
                     factor = entry*(1+FEE)/((1-SLIP)*(1-FEE))
                     tp = factor*(1+target)
                     sl = factor*(1-stop)
                     hit = np.flatnonzero((lo[j:k+1]<=sl)|(hi[j:k+1]>=tp))
+                    if len(gaps) and (not len(hit) or gaps[0] <= hit[0]):
+                        k = j+int(gaps[0])
+                        out.append([profile,target,stop,hours,phase,market_regime,int(idx[j]),int(idx[k]+STEP),None,"unobservable"])
+                        last = k
+                        continue
                     if len(hit):
                         k = j+int(hit[0])
                         if lo[k]<=sl:
@@ -141,7 +146,7 @@ def summarize(rows):
     for keys,g in d.groupby(["profile","target","stop","hours","phase","regime"]):
         v = g.net
         result.append(dict(zip(["profile","target","stop","hours","phase","regime"],keys),
-            n=len(g),wins=int((v>0).sum()),net_sum=float(v.sum()),mean=float(v.mean()),
+            n=int(v.count()),unobservable=int(v.isna().sum()),wins=int((v>0).sum()),net_sum=float(v.sum()),mean=float(v.mean()) if v.count() else None,
             target_hits=int((g.reason=="target").sum()),stop_hits=int((g.reason=="stop").sum())))
     return result
 
@@ -162,7 +167,7 @@ def main():
     output=root/f"shard-{args.shard}.json"
     report={"version":"historical-v1","days":args.days,"start":start,"split":split,"end":end,
         "universe":"currently listed KRW markets; survivorship bias","fee_each_side":FEE,"slippage_each_side":SLIP,
-        "limitations":["candle-only proxy, no historical orderbook or trade-side flow","missing-bar windows excluded",
+        "limitations":["candle-only proxy, no historical orderbook or trade-side flow","missing-bar outcomes censored and counted; missing signal bars excluded",
         "holdout for evaluation only, not optimization","returns are individual hypothetical trades, not portfolio returns"],
         "markets":{},"errors":{}}
     for m in markets[args.shard::args.shards]:
