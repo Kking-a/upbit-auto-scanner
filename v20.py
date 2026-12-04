@@ -26,7 +26,7 @@ def telegram(text):
 def compact_report(early_text, full_text=None):
     """Keep original calculation/state, compact scheduled notifications only."""
     lines=early_text.splitlines()
-    head=lines[0].replace('V20 초기 매집 탐색','V20 10% 목표 탐색 (누락봉 개선)')
+    head=lines[0].replace('V20 초기 매집 탐색','V20 5% 목표 탐색 (누락봉 개선)')
     out=[head]+lines[1:4]
     blocks=[b for b in early_text.split('\n\n')[1:] if b.strip() and any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
     # Preserve risk flags; prioritize accumulation, never call a watch an entry.
@@ -38,12 +38,12 @@ def compact_report(early_text, full_text=None):
         a=block.splitlines()
         if len(a)<4: continue
         out+=['',a[0],a[1],a[2],a[3].split(' / 대형매수 관측')[0]+(' / '+a[3].rsplit(' / ',1)[-1] if ' / 대형매수 관측' in a[3] else '')]
-        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('실제 거래봉','추천 매수가','매도 기준','1차 목표가','2차 목표가','손절가','손익비','예상 도달','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
-    if not blocks: out+=['10% 조건 후보 0건']
+        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('실제 거래봉','추천 매수가','매도 기준','1차 목표가','2차 목표가','손절가','손익비','예상 도달','추가 상승','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
+    if not blocks: out+=['5% 조건 후보 0건']
     for line in lines:
-        if line.startswith('모의 보유'): out.append(line)
+        if line.startswith(('모의 보유','V20 5% 독립 모의')): out.append(line)
     if full_text:
-        out+=['','기존 별도 모의 연구 (10% 필터 미적용)']
+        out+=['','기존 별도 모의 연구 (5% 필터 미적용)']
         for l in full_text.splitlines():
             if l.startswith(('V18 병행 모의 연구','신규 모의진입','모의매매 종료')):
                 out.append(l.replace('V18 병행 모의 연구','완화형'))
@@ -145,35 +145,101 @@ def stats_text(z):
     for h in (5,15,30,60,1440):
         a=[r['returns'].get(str(h)) for r in z.get('signals',[])]; vals=[x['return'] for x in a if isinstance(x,dict)]
         lines.append(f'{h}분: {len(vals)}건 / 평균 {st.mean(vals):+.2%} / 상승 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else f'{h}분: 관측 부족')
-    return 'V20 신호 이후 가격 변화 (체결·수수료 미반영, 7일 기록)\n'+'\n'.join(lines)
+    return 'V20 신호 이후 가격 변화 (이전 버전 혼합, 체결·수수료 미반영, 7일 기록)\n'+'\n'.join(lines)
 
-def exit_plan(r, entry):
+def exit_plan(r, entry, details=False):
     # Historical resistance scenario, not a forecast or a validated probability.
     fee=.0005
     net=lambda p:p*(1-fee)/(entry*(1+fee))-1
     stop=r['support']*.995
-    if not 0<stop<entry or net(stop)<-.04: return None
+    if not 0<stop<entry or net(stop)<-.025: return None
     now=v.utcnow().floor('h')
     rows=regular_bars(r['m'],now,60,168,126,6)
     if rows is None:return None
     highs=[float(x['high_price']) for x in rows]; lows=[float(x['low_price']) for x in rows]
     # Require past 48h upward excursion, with low occurring before high.
     excursions=[max(highs[i+1:i+48])/lows[i]-1 for i in range(len(rows)-47) if lows[i]>0 and not rows[i]['synthetic']]
-    if not excursions or max(excursions)<.10: return None
+    if not excursions or max(excursions)<.05: return None
     # Use observed swing highs only, rather than multiplying entry by 1.10.
     levels=sorted(set(highs[i] for i in range(1,len(highs)-1) if not rows[i]['synthetic'] and highs[i]>=highs[i-1] and highs[i]>=highs[i+1] and highs[i]>entry))
-    first=[p for p in levels if net(p)>=.05]
+    first=[p for p in levels if net(p)>=.03]
     if not first:return None
     t1=first[0]
-    second=[p for p in levels if p>t1 and net(p)>=.10 and net(p)/(-net(stop))>=2]
+    second=[p for p in levels if p>t1 and net(p)>=.05 and net(p)/(-net(stop))>=2]
     if not second:return None
     t2=second[0]
-    return [f'매도 기준 (가상 진입 {v.fmt(entry)}원 / 수수료 편도 0.05% 가정)',
+    lines=[f'매도 기준 (가상 진입 {v.fmt(entry)}원 / 수수료 편도 0.05% 가정)',
             f'1차 목표가 {v.fmt(t1)}원 ({net(t1):+.2%} 순수익 추정)',
             f'2차 목표가 {v.fmt(t2)}원 ({net(t2):+.2%} 순수익 추정)',
             f'손절가 {v.fmt(stop)}원 ({net(stop):+.2%} 추정)',
             f'손익비 {net(t2)/(-net(stop)):.1f}:1 / 과거 48시간 최대 상승폭 {max(excursions):.1%}',
-            '예상 도달 시간·확률: 검증 부족 / 24시간 재평가, 최대 48시간 기준']
+            '예상 도달 시간·확률: 검증 부족 / 24시간 재평가, 48시간 이후 첫 확인 호가 청산',
+            '추가 상승: 1차 50% 모의익절, 2차 도달 후 강한 수급이면 잔량 추적 (고점 대비 2% 하락 종료)']
+    return (lines, dict(entry=entry, stop=stop, t1=t1, t2=t2)) if details else lines
+
+
+
+# Independent V20 5% paper cohort. No private exchange API or live orders.
+# All fills are hypothetical best quotes observed at scan time; slippage excluded.
+FEE5=.0005
+TRAIL5=.02
+CAP5=5
+
+def paper5(z):
+    return z.setdefault('paper5', {'open':{}, 'closed':[], 'seen':{}})
+
+def net5(entry, bid):
+    return bid*(1-FEE5)/(entry*(1+FEE5))-1
+
+def paper5_report(z):
+    q=paper5(z); closed=q['closed']; vals=[x['net'] for x in closed]
+    return ('V20 5% 독립 모의 | 보유 '+str(len(q['open']))+'건 / 종료 '+str(len(vals))+'건'+
+            (f' / 평균 순수익 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족'))
+
+def paper5_step(p, bid, f, now):
+    # Returns a status and whether the remaining hypothetical position closes.
+    age=(now-p['time'])/3600
+    p['peak']=max(p.get('peak',p['entry']),bid)
+    strong=bool(f and not f['partial'] and f['buy']>=.55 and f['net']>=.10)
+    weak=bool(f and not f['partial'] and f['buy']<.50)
+    if bid<=p['stop']: return '손절 기준 도달',True
+    if age>=48: return '48시간 제한 청산',True
+    if f and not f['partial'] and f['buy']<.40 and f['net']<0: return '분배·이탈 의심 청산',True
+    if p.get('trail'):
+        if bid<=p['peak']*(1-TRAIL5): return '고점 대비 2% 하락 / 잔량 익절 또는 종료',True
+        if weak: return '매수세 약화 / 잔량 종료',True
+        return '추가 상승 추적' if strong else '추적 유지 / 수급 확인 필요',False
+    first=False
+    if bid>=p['t1'] and not p.get('first'):
+        p['first']=True; p['realized']=.5*net5(p['entry'],bid); p['remaining']=.5; first=True
+    if bid>=p['t2']:
+        if strong:
+            p['trail']=True; p['peak']=bid
+            return ('1차 50% 모의익절 / ' if first else '')+'2차 도달 / 잔량 추가 상승 추적',False
+        return '2차 도달 / 잔량 종료 (강한 수급 미확인)',True
+    if weak and p.get('first'): return '1차 이후 매수세 약화 / 잔량 종료',True
+    if first: return '1차 도달 / 50% 모의익절',False
+    if weak: return '매수세 약화 / 매도 검토',False
+    if age>=24: return '24시간 경과 / 재평가',False
+    return '보유 관찰',False
+
+def update_paper5(z, now):
+    q=paper5(z); lines=[]
+    for m,p in list(q['open'].items()):
+        try:
+            b=book(m); bid=b['bid']
+            try: f=flow_sample(m,v.utcnow())
+            except Exception: f=None
+            status,close=paper5_step(p,bid,f,now)
+            if close:
+                profit=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
+                q['closed'].append(dict(m=m,time=now,net=profit,reason=status)); del q['open'][m]
+                status+=f' / 총 순수익 추정 {profit:+.2%}'
+            lines.append(f'모의 보유 V20-5% {label(m)} | {status} | 매수호가 {v.fmt(bid)}원')
+        except Exception: lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패 / 판단 보류')
+    q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
+    q['closed']=q['closed'][-1000:]
+    return lines
 
 
 def holding_alerts(s):
@@ -200,6 +266,7 @@ def holding_alerts(s):
 
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); hist=z.setdefault('watch',{}); update_tracking(z,epoch)
+    paper_lines=update_paper5(z,epoch); q=paper5(z)
     candidates=[]; errors=Counter(); checked=0; analyzed=0; filled=0
     for m,info in NAMES.items():
         if v.warning(info):continue
@@ -248,11 +315,17 @@ def scan():
         if risk:
             errors['진입 위험/범위 이탈']+=1;continue
         try:
-            time.sleep(.2); plan=exit_plan(r,px)
+            time.sleep(.2); result=exit_plan(r,px,details=True)
         except Exception:
             errors['상승 여력 데이터 조회']+=1;continue
-        if not plan:
-            errors['10% 목표/손익비/과거 변동폭 미충족 또는 데이터 부족']+=1;continue
+        if not result:
+            errors['5% 목표/손익비/과거 변동폭 미충족 또는 데이터 부족']+=1;continue
+        plan,levels=result
+        # Recheck quote after hourly history fetch; no stale hypothetical entry.
+        try: fresh=book(m)
+        except Exception: errors['진입 전 호가 조회']+=1;continue
+        if fresh['ask']!=px or fresh['spread']>.004:
+            errors['진입 전 호가 변동']+=1;continue
         large='표본 없음' if f['large'] is None else f"{f['large']:.1%}"
         text=f"{label(m)} | {stage} | {r['score']}/5\n매도호가 {v.fmt(px)}원 / 30분 {r['change']:+.2%}\n거래대금 {r['ratio']:.1f}배 / 매수 {f['buy']:.1%} / 대형매수 {large}\n표본 CVD(원화 순체결대금) {f['cvd']:+,.0f}원 / 대형매수 관측 {f['repeat']}개 분 / {f['n']}체결"
         text+=f"\n같은 단계 관측 {x['duration']:.0f}분 / 스프레드 {b['spread']:.2%}\n지지 {v.fmt(lo)} / 저항 {v.fmt(r['resistance'])}원"
@@ -269,17 +342,21 @@ def scan():
         if f['absorb']:text+='\n매도 물량 흡수 가능성'
         if x['wall']:text+='\n동일 호가 매수벽 감소: 체결/취소 구분 불가'
         messages.append(text)
+        if m not in q['open'] and len(q['open'])<CAP5 and time.time()-q['seen'].get(m,0)>=24*3600:
+            q['open'][m]=dict(levels,time=time.time(),peak=px,first=False,trail=False,remaining=1.,realized=0.)
+            q['seen'][m]=time.time()
+            paper_lines.append(f'모의 보유 V20-5% {label(m)} | 신규 모의진입 {v.fmt(px)}원')
         if stage in ('초기 매집 의심','매집 강화 의심','상승 돌파 관찰') and not any(a['m']==m and epoch-a['time']<1800 for a in z['signals']):
             z['signals'].append({'m':m,'time':time.time(),'px':px,'stage':stage,'returns':{}})
     z['watch']={m:r for m,r in hist.items() if epoch-r['time']<3600}; z['latest']=messages; z['latest_time']=now.isoformat(); v.save(s)
-    return (f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(messages)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+f'\n분석 가능 {analyzed}종목 / 무거래봉 보정 {filled}종목'+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음'))
+    return (f'V20 초기 매집 탐색 | {checked}종목 / 후보 {len(messages)}\nBTC 전일 대비 '+(f'{btc:+.2%}' if btc is not None else '조회 실패')+'\n데이터 제한: '+(', '.join(f'{k} {n}건' for k,n in errors.items()) or '없음')+f'\n분석 가능 {analyzed}종목 / 무거래봉 보정 {filled}종목'+'\n\n'+('\n\n'.join(messages) or '표시할 초기 신호 없음')+'\n\n'+paper5_report(z)+'\n'+'\n'.join(paper_lines))
 
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'):raise SystemExit('텔레그램 환경변수 누락')
     NAMES.update({a['market']:a for a in v.api('market/all',is_details='true') if a['market'].startswith('KRW-')}); v.telegram=telegram
     # Extend existing authorized command handler without replacing its chat allowlist.
     previous_report=old.report
-    old.report=lambda state: previous_report(state)+'\n\n'+stats_text(state.get('v20',{}))
+    old.report=lambda state: previous_report(state)+'\n\n'+stats_text(state.get('v20',{}))+'\n'+paper5_report(state.get('v20',{}))
     original_analysis=old.analysis
     def analysis(symbol,cost=None):
         # Accept Korean name as well as ticker for a unique KRW market.
@@ -292,7 +369,7 @@ def main():
             f=flow_sample(m,v.utcnow()); b=book(m)
             r=early(m,v.utcnow())
             plan=exit_plan(r,b['ask']) if r else None
-            result+='\nV20 10% 목표 검토 (수급 진입 조건 별도): '+('\n'+'\n'.join(plan) if plan else '조건 미충족 또는 데이터 부족')
+            result+='\nV20 5% 목표 검토 (수급 진입 조건 별도): '+('\n'+'\n'.join(plan) if plan else '조건 미충족 또는 데이터 부족')
             if f:result+=f'\nV20 최근 체결 표본: 순체결대금 {f["cvd"]:+,.0f}원 / 매수 {f["buy"]:.1%} / 대형매수 관측 {f["repeat"]}개 분 / 최신 매도호가 {v.fmt(b["ask"])}원'+(' / 5분 일부 표본' if f['partial'] else '')
         except Exception:result+='\nV20 추가 수급 조회 실패'
         return result
@@ -301,8 +378,8 @@ def main():
     def command_sender(text):
         if str(text).startswith('최근 관찰 후보'):
             z=v.load_state().get('v20',{})
-            blocks=[b for b in z.get('latest',[]) if b and '손익비 ' in b and any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
-            text='V20 매집 후보 | '+z.get('latest_time','기록 없음')+'\n'+('\n\n'.join(blocks[:3]) or '10% 조건 후보 0건')+'\n저장된 신호이며 현재 호가 재확인 필요'
+            blocks=[b for b in z.get('latest',[]) if b and '추가 상승:' in b and '손익비 ' in b and any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
+            text='V20 매집 후보 | '+z.get('latest_time','기록 없음')+'\n'+('\n\n'.join(blocks[:3]) or '5% 조건 후보 0건')+'\n저장된 신호이며 현재 호가 재확인 필요'
         telegram(text)
     v.telegram=command_sender
     try:old.commands()
