@@ -62,25 +62,20 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         r,pre=charts[m]
         if not r: continue
         try:
-            f=flow_sample(m,v.utcnow()); b=quotes.get(m)
-            lev,why=assess(r,f,b,ctx) if b else (None,"quote_missing")
+            f=flow_sample(m,v.utcnow())
+            rb=v.orderbooks([m])[m]; a,d,spread,*_=v.bookinfo(rb)
+            b={"ask":a,"bid":d,"spread":spread,"at":float(rb["timestamp"])/1000}
+            lev,why=assess(r,f,b,ctx)
             observations[m]=(f,b,lev,why)
         except Exception:
-            observations[m]=(None,quotes.get(m),None,"research_lookup_failed")
+            observations[m]=(None,None,None,"research_lookup_failed")
     records=[]
     for m,(f,b,lev,why) in observations.items():
         r,pre=charts[m]
         if not r: continue
-        at=time.time()
-        # Only use fresh quotes; late extra samples may have an older quote.
-        valid=b and 0<=at-b.get("at",0)<=45
-        if not valid:
-            try:
-                rb=v.orderbooks([m])[m]; a,d,spread,*_=v.bookinfo(rb)
-                b={"ask":a,"bid":d,"spread":spread,"at":float(rb["timestamp"])/1000}
-                lev,why=assess(r,f,b,ctx)
-                valid=0<=at-b["at"]<=45 or abs(time.time()-b["at"])<=45
-            except Exception: valid=False
+        # Use the quote contemporaneous with the flow, not a later refreshed quote.
+        at=b.get("at",0) if b else time.time()
+        valid=bool(b and 0<=time.time()-at<=600)
         profiles=profile(r,f,b,ctx,pre,lev,usable) if valid else []
         records.append({"at":at,"m":m,"regime":ctx["regime"],"chart":r,"flow":f,"quote":b,
             "precheck":pre,"assessment":why,"profiles":profiles,"stable":m in STABLE})
