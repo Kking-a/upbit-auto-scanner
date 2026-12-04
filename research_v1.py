@@ -8,6 +8,7 @@ STATE=ROOT/"state.json"
 HORIZONS=(5,15,30,60,1440,2880)
 FEE=.0005
 VERSION="research-v1"
+EXCLUDED_MARKETS=frozenset({"KRW-BTT","KRW-THETA","KRW-SNT"})
 STABLE={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 def net(a,b):
     return b*(1-FEE)/(a*(1+FEE))-1
@@ -23,6 +24,12 @@ def append(kind, rows, now):
 def start(v, charts, now, ctx):
     ROOT.mkdir(exist_ok=True)
     s=read_state()
+    charts={m:r for m,r in charts.items() if m not in EXCLUDED_MARKETS}
+    archive=s.setdefault("excluded_archive",{})
+    for key,p in list(s["active"].items()):
+        if p["m"] in EXCLUDED_MARKETS:
+            archive[key]=dict(p,excluded_at=now,exclusion_reason="user exclusion; no simulated exit")
+            del s["active"][key]
     raw=v.orderbooks(list(charts))
     quotes={}
     for m,b in raw.items():
@@ -41,7 +48,7 @@ def start(v, charts, now, ctx):
     return s,quotes
 
 def profile(r,f,b,ctx,pre,lev,usable):
-    if not (r and f and b and usable(f)): return []
+    if not (r and f and b and usable(f)) or r["m"] in EXCLUDED_MARKETS: return []
     # Stablecoins and market regime are recorded, not silently excluded from research.
     a=(r["cash"]>=1_000_000 and r["ratio"]>=.8 and -.03<=r["change"]<=.05
        and f["buy"]>=.50 and b["spread"]<=.008)
@@ -53,11 +60,11 @@ def profile(r,f,b,ctx,pre,lev,usable):
 
 def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
     # Reuse existing flow observations; rotate 16 rejected/unselected markets per run.
-    candidates=sorted(set(charts)-set(existing))
+    candidates=sorted(set(charts)-set(existing)-EXCLUDED_MARKETS)
     offset=int(s.get("offset",0))%max(1,len(candidates))
     extra=(candidates[offset:]+candidates[:offset])[:16]
     s["offset"]=(offset+len(extra))%max(1,len(candidates))
-    observations=dict(existing)
+    observations={m:r for m,r in existing.items() if m not in EXCLUDED_MARKETS}
     for m in extra:
         r,pre=charts[m]
         if not r: continue
@@ -94,6 +101,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
 def advance(s,quotes,now):
     finished=[]
     for key,p in list(s["active"].items()):
+        if p["m"] in EXCLUDED_MARKETS: continue
         b=quotes.get(p["m"])
         age=(now-p["at"])/60
         if b and b["at"]>p["last"]:
