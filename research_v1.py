@@ -58,6 +58,53 @@ def profile(r,f,b,ctx,pre,lev,usable):
         and ctx["regime"] in ("상승","혼조") and r["m"] not in STABLE)
     return [p for p,ok in (("A_relaxed",a),("B_original_signal",base),("C_strict",strict)) if ok]
 
+# Independent event study: no entry filter, no recommendation, no extra API requests.
+# Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
+SHOCK_HORIZONS={5:150,15:240,30:300,60:300}
+def shock_study(s,quotes,charts,observations,ctx,now,usable):
+    history=s.setdefault("shock_history",{})
+    events=[]; counts={}
+    for m,(r,pre) in charts.items():
+        if m in EXCLUDED_MARKETS or m in STABLE: continue
+        obs=observations.get(m)
+        f,ob,lev,why=obs if obs else (None,None,None,None)
+        q=quotes.get(m)
+        if ob and (not q or ob.get("at",0)>=q["at"]): q=ob
+        if not q: continue
+        at=q.get("at",0); bid=q.get("bid",0); ask=q.get("ask",0)
+        if not (0<=now-at<=600 and 0<bid<=ask and math.isfinite(bid) and math.isfinite(ask)): continue
+        mid=(bid+ask)/2
+        # Store information as known at baseline, before the subsequent price move.
+        state=("qualified" if lev is not None and not pre else
+            "chart_rejected" if pre else "assessment_rejected" if obs and why else "not_assessed")
+        current={"at":at,"mid":mid,"ask":ask,"bid":bid,"spread":q.get("spread"),
+            "chart":r,"precheck":pre,"assessment":why,"signal_state":state,
+            "flow":f,"flow_usable":bool(usable(f)),"regime":ctx["regime"],"trends":ctx.get("trends",{})}
+        prior=[p for p in history.get(m,[]) if 0<at-p["at"]<=3900]
+        if history.get(m) and at<=history[m][-1]["at"]: continue
+        for h,tolerance in SHOCK_HORIZONS.items():
+            target=at-h*60
+            valid=[p for p in prior if abs(p["at"]-target)<=tolerance]
+            if not valid: continue
+            base=min(valid,key=lambda p:abs(p["at"]-target))
+            move=mid/base["mid"]-1
+            group=str(h)+":"+base["signal_state"]
+            n=counts.setdefault(group,{"observed":0,"up3":0,"up5":0,"down3":0,"down5":0})
+            n["observed"]+=1
+            for key,hit in (("up3",move>=.03),("up5",move>=.05),("down3",move<=-.03),("down5",move<=-.05)):
+                n[key]+=int(hit)
+            if abs(move)>=.03:
+                events.append({"m":m,"at":at,"horizon_minutes":h,"actual_minutes":(at-base["at"])/60,
+                    "move_mid":move,"net_ask_to_bid":net(base["ask"],bid),
+                    "baseline":base,"current":current,
+                    "classification":"up" if move>0 else "down"})
+        history[m]=(prior+[current])[-20:]
+    for m in list(history):
+        if m in EXCLUDED_MARKETS or not history[m] or now-history[m][-1]["at"]>3900: del history[m]
+    append("shock-events",events,now)
+    append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
+        "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
+
 def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
     # Reuse existing flow observations; rotate 16 rejected/unselected markets per run.
     candidates=sorted(set(charts)-set(existing)-EXCLUDED_MARKETS)
@@ -97,6 +144,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
                 "returns":{},"first":None,"second":None,"stop":None,"exit":None,"last":at,
                 "features":{"ratio":r["ratio"],"change":r["change"],"buy":f["buy"],"obv":r["obv"],"spread":b["spread"]}}
     append("signals",records,time.time())
+    shock_study(s,quotes,charts,observations,ctx,time.time(),usable)
 
 def advance(s,quotes,now):
     finished=[]
