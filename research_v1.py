@@ -62,7 +62,9 @@ def profile(r,f,b,ctx,pre,lev,usable):
 # Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
 SHOCK_HORIZONS={5:150,15:240,30:300,60:300}
 def shock_study(s,quotes,charts,observations,ctx,now,usable):
-    history=s.setdefault("shock_history",{})
+    # Keep the rolling observation cache separate from the main paper ledger.
+    cache=ROOT/"shock_history.json"
+    history=json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else s.pop("shock_history",{})
     events=[]; counts={}
     for m,(r,pre) in charts.items():
         if m in EXCLUDED_MARKETS or m in STABLE: continue
@@ -78,7 +80,8 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
         state=("qualified" if lev is not None and not pre else
             "chart_rejected" if pre else "assessment_rejected" if obs and why else "not_assessed")
         current={"at":at,"mid":mid,"ask":ask,"bid":bid,"spread":q.get("spread"),
-            "chart":r,"precheck":pre,"assessment":why,"signal_state":state,
+            "chart":{k:r.get(k) for k in ("ratio","cash","change","obv","rising","range4","real","vwap","support","px")} if r else None,
+            "precheck":pre,"assessment":why,"signal_state":state,
             "flow":f,"flow_usable":bool(usable(f)),"regime":ctx["regime"],"trends":ctx.get("trends",{})}
         prior=[p for p in history.get(m,[]) if 0<at-p["at"]<=3900]
         if history.get(m) and at<=history[m][-1]["at"]: continue
@@ -101,6 +104,9 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
         history[m]=(prior+[current])[-20:]
     for m in list(history):
         if m in EXCLUDED_MARKETS or not history[m] or now-history[m][-1]["at"]>3900: del history[m]
+    tmp=cache.with_suffix(".tmp")
+    tmp.write_text(json.dumps(history,ensure_ascii=False,allow_nan=False,separators=(",",":")),encoding="utf-8")
+    tmp.replace(cache)
     append("shock-events",events,now)
     append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
         "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
