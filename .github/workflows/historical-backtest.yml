@@ -1,0 +1,134 @@
+name: Historical paper backtest
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Historical lookback (days)
+        type: choice
+        options: ['30', '90', '180']
+        default: '90'
+  push:
+    paths:
+      - '.github/workflows/historical-backtest.yml'
+  schedule:
+    - cron: '23 8 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: historical-backtest
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      end: ${{ steps.plan.outputs.end }}
+      days: ${{ steps.plan.outputs.days }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          DAYS: ${{ inputs.days || '90' }}
+        run: |
+          if [ "$EVENT" = schedule ] && [ -f historical_results/summary.json ]; then
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+          echo "end=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+          echo "days=$DAYS" >> "$GITHUB_OUTPUT"
+  backtest:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy<3' 'pandas<3' requests
+      - run: python -m py_compile historical_backtest.py
+      - name: Historical candles only
+        run: python historical_backtest.py --days ${{ needs.plan.outputs.days }} --end ${{ needs.plan.outputs.end }} --shards 10 --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-${{ matrix.shard }}
+          path: historical_results/shard-${{ matrix.shard }}.json
+  report:
+    needs: [plan, backtest]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: history-*
+          path: historical_results
+          merge-multiple: true
+      - name: Aggregate training and untouched holdout
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collections import defaultdict
+          root=Path("historical_results")
+          files=sorted(root.glob("shard-*.json"))
+          assert len(files)==10, "Incomplete shards"
+          docs=[json.loads(f.read_text()) for f in files]
+          assert len({(d["start"],d["split"],d["end"]) for d in docs})==1
+          markets={}
+          errors={}
+          for d in docs:
+              assert not (set(markets)&set(d["markets"])), "Duplicate market"
+              markets.update(d["markets"])
+              errors.update(d["errors"])
+          stats=defaultdict(lambda: dict(n=0,wins=0,net_sum=0.,unobservable=0,target_hits=0,stop_hits=0))
+          for m,d in markets.items():
+              for r in d["stats"]:
+                  key=(r["profile"],r["target"],r["stop"],r["hours"],r["regime"],r["phase"])
+                  for field in stats[key]:
+                      stats[key][field]+=r[field]
+          def metrics(s):
+              n=s["n"]
+              return dict(s,win_rate=s["wins"]/n if n else None,mean=s["net_sum"]/n if n else None)
+          rows=[dict(zip(("profile","target","stop","hours","regime","phase"),k),**metrics(v)) for k,v in stats.items()]
+          selected={}
+          for k,v in stats.items():
+              if k[-1]!="train" or v["n"]<100 or v["net_sum"]<=0:
+                  continue
+              if v["unobservable"]/(v["n"]+v["unobservable"])>.1:
+                  continue
+              r=k[-2]
+              score=v["net_sum"]/v["n"]
+              if r not in selected or score>selected[r][0]:
+                  selected[r]=(score,k)
+          chosen=[]
+          for _,k in selected.values():
+              hold=stats.get(k[:-1]+("holdout",))
+              chosen.append({"configuration":dict(zip(("profile","target","stop","hours","regime"),k)),
+                "train":metrics(stats[k]),"holdout":metrics(hold) if hold else None,
+                "holdout_sufficient":bool(hold and hold["n"]>=30)})
+          report={k:v for k,v in docs[0].items() if k not in ("markets","errors")}
+          report.update(markets_processed=len(markets),markets_with_stats=sum(bool(d["stats"]) for d in markets.values()),
+             errors=errors,configurations=rows,training_selected=chosen,
+             status="historical proxy only; compare to forward research separately, no automatic live parameter updates")
+          (root/"summary.json").write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2))
+          print("markets:",len(markets),"errors:",len(errors),"selected:",len(chosen))
+          PY
+      - name: Save independent historical results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historical_results/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Save historical paper backtest results"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1
