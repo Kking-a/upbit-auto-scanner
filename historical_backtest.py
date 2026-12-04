@@ -145,7 +145,7 @@ def summarize(rows):
     result = []
     for keys,g in d.groupby(["profile","target","stop","hours","phase","regime"]):
         v = g.net
-        result.append(dict(zip(["profile","target","stop","hours","phase","regime"],keys),
+        result.append(dict(zip(["profile","target","stop","hours","phase","regime"],[k.item() if isinstance(k,np.generic) else k for k in keys]),
             n=int(v.count()),unobservable=int(v.isna().sum()),wins=int((v>0).sum()),net_sum=float(v.sum()),mean=float(v.mean()) if v.count() else None,
             target_hits=int((g.reason=="target").sum()),stop_hits=int((g.reason=="stop").sum())))
     return result
