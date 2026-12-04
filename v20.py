@@ -250,11 +250,61 @@ def summary(z):
     active=sum(p.get('strategy')=='simple5' for p in q['open'].values())
     return f'간결형 모의 | 보유 {active} / 종료 {len(vals)}'+(f' / 평균 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족')
 
+def entry_range_text(lev):
+    # Display only: current observed ask to existing chase ceiling, capped by
+    # the 2.5% net stop risk and 2:1 reward/risk at the fixed displayed targets.
+    p=lev['entry']; k=(1-FEE5)/(1+FEE5)
+    ceiling=min(lev['upper'], k*lev['stop']/.975,
+                k*(lev['t2']+2*lev['stop'])/3)
+    hi=max(p,tick_round(ceiling,False))
+    price=f"{fmt(p)}~{fmt(hi)}원" if hi>p else f"{fmt(p)}원 (범위 여유 없음)"
+    return f"추천 매수가: {price} (조건부) / {fmt(hi)}원 초과 금지"
+
+
+def target_reference(lev):
+    return f"수익률 기준 {fmt(lev['entry'])}원 · 다른 진입가 재확인"
+
+
 def describe(r,f,lev):
     p=lev['entry']; stop=lev['stop']; t1=lev['t1']; t2=lev['t2']
     return (f"{label(r['m'])} | 매집 가능성 (모의 후보)\n거래대금 {r['ratio']:.1f}배 / 매수 {f['buy']:.1%} / 30분 {r['change']:+.2%}"
         + (' / 일부 체결 표본' if f['partial'] else '')
-        + f"\n추천 매수가(조건부) {fmt(p)}원 / 추격 금지 {fmt(lev['upper'])}원 초과\n1차 {fmt(t1)}원 ({net5(p,t1):+.2%}) / 2차 {fmt(t2)}원 ({net5(p,t2):+.2%})\n손절 {fmt(stop)}원 ({net5(p,stop):+.2%}) / 2차 손익비 {net5(p,t2)/-net5(p,stop):.1f}:1\n목표는 가상 기준, 도달 확률·시간 미검증")
+        + f"\n{entry_range_text(lev)}\n1차 {fmt(t1)}원 ({net5(p,t1):+.2%}) / 2차 {fmt(t2)}원 ({net5(p,t2):+.2%})\n손절 {fmt(stop)}원 ({net5(p,stop):+.2%}) / 2차 손익비 {net5(p,t2)/-net5(p,stop):.1f}:1\n{target_reference(lev)}\n목표는 가상 기준, 도달 확률·시간 미검증")
+
+def compact_candidate(m,lev,status):
+    p=lev['entry']; t1=lev['t1']; t2=lev['t2']; stop=lev['stop']
+    return (f"{label(m)} | {status}\n"
+            f"{entry_range_text(lev)}\n"
+            f"1차 목표가: {fmt(t1)}원 ({net5(p,t1):+.2%})\n"
+            f"2차 목표가: {fmt(t2)}원 ({net5(p,t2):+.2%})\n"
+            f"손절가: {fmt(stop)}원 ({net5(p,stop):+.2%})\n"
+            f"{target_reference(lev)}")
+
+
+def compact_events(events):
+    # Do not suppress exit/risk alerts; omit routine hold and duplicate entry lines.
+    result=[]
+    for line in events:
+        if line.startswith('신규 모의 '): continue
+        if not any(k in line for k in ('청산','종료','익절','매도','손절','위험','급락','주의','조회 실패','판단 보류','재평가','2차 도달','추적 유지')): continue
+        if line.startswith('모의 보유 V20-5% '):
+            line=line.removeprefix('모의 보유 V20-5% ').split(' | 매수호가',1)[0]
+        result.append(line)
+    return result
+
+
+def compact_notification(ctx,compact,events):
+    # Show every new simulated entry; at most three other candidates.
+    new=[x['text'] for x in compact if x['new']]
+    other=[x['text'] for x in compact if not x['new']]
+    blocks=new+other[:3]
+    if not blocks:
+        status='주의 · 신규 진입 보류' if ctx['regime'] in ('급락','데이터 부족') else '신규 추천 종목 없음'
+        blocks=[status]
+    alerts=compact_events(events)
+    if alerts: blocks.append('보유 종목 알림\n'+'\n'.join(alerts))
+    return 'V20 간결 알림 (모의)\n\n'+'\n\n'.join(blocks)+'\n\n목표가 미검증 · 실제 주문 없음'
+
 
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); q=paper5(z)
@@ -278,11 +328,11 @@ def scan():
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
-    messages=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
+    messages=[]; compact=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
     for r in selected:
         if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; continue
-        m=r['m']
+        m=r['m']; lev=None
         try:
             time.sleep(.2); f=flow_sample(m,v.utcnow()); b=book(m)
             if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
@@ -290,23 +340,33 @@ def scan():
             if why: counts[why]+=1; continue
             qualified+=1; text=describe(r,f,lev); messages.append(text)
             if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
-                repeat_skips+=1; continue
+                repeat_skips+=1
+                status='주의 · 이미 모의 보유' if m in q['open'] else '주의 · 재진입 대기'
+                compact.append(dict(new=False,text=compact_candidate(m,lev,status)))
+                continue
             if len(q['open'])>=CAP5:
-                capacity_skips+=1; continue
+                capacity_skips+=1; compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 모의 보유 한도'))); continue
             # Check fresh ask and recompute all risk/targets before hypothetical fill.
             fresh=book(m); lev2,why=assess(r,f,fresh,ctx)
-            if why: counts['진입 직전 '+why]+=1; continue
+            if why:
+                counts['진입 직전 '+why]+=1
+                compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 조건 이탈 (이전 기준가)')))
+                continue
             ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy='simple5',audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
-            opened+=1; events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
-        except Exception: counts['체결/호가 조회 실패']+=1
+            opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
+        except Exception:
+            counts['체결/호가 조회 실패']+=1
+            if lev and not any(x['text'].startswith(label(m)+' |') for x in compact):
+                compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 직전 확인 실패')))
     log=audit_state(z)
     log['scans'].append(dict(at=epoch,market_regime=ctx['regime'],market_trends=ctx.get('trends',{}),
         total=total,analyzed=analyzed,prequalified=len(ranked),selected=len(selected),qualified=qualified,
         opened=opened,capacity_skips=capacity_skips,repeat_skips=repeat_skips,rejections=dict(counts)))
     # Keep recent scan diagnostics for 30 days, and all detailed completed trade records.
     log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
-    z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx; v.save(s)
-    return '\n'.join([f'V20 간결형 5% | {total}종목 / 분석 {analyzed}',*ctx['lines'],f"시장: {ctx['regime']} | 사전후보 {len(ranked)} / 정밀 {len(selected)} / 통과 {qualified} / 신규 모의 {opened}", '탈락: '+(', '.join(f'{k} {n}' for k,n in counts.most_common()) or '없음'),summary(z),f"분석 기록 저장 | 상세 종료 {len(log['trades'])}건",*events, *(['','\n\n'.join(messages[:3])] if messages else []),'목표 3%·5%는 가상 기준 / 실제 주문 없음','상세: /분석 종목명 · /추천 · /수익률'])
+    z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx
+    z['latest_compact']=compact; v.save(s)
+    return compact_notification(ctx,compact,events)
 
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'): raise SystemExit('텔레그램 환경변수 누락')
@@ -329,7 +389,10 @@ def main():
     old.analysis=analysis
     def command_sender(text):
         if str(text).startswith('최근 관찰 후보'):
-            z=v.load_state().get('v20',{}); text='최근 간결형 후보 (저장 시점 '+z.get('latest_time','없음')+')\n'+('\n\n'.join(z.get('latest',[])[:3]) or '후보 없음')+'\n현재 호가 재확인 필요'
+            z=v.load_state().get('v20',{})
+            items=z.get('latest_compact')
+            candidates=([x['text'] for x in items if x['new']]+[x['text'] for x in items if not x['new']]) if items is not None else z.get('latest',[])
+            text='최근 모의 후보 (저장 시점 '+z.get('latest_time','없음')+')\n'+('\n\n'.join(candidates[:10]) or '후보 없음')+'\n저장 시점 기준 · 현재 호가 재확인 필요 · 실제 주문 없음'
         telegram(text)
     v.telegram=command_sender
     try: old.commands()
