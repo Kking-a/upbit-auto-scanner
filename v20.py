@@ -28,7 +28,7 @@ def compact_report(early_text, full_text=None):
     lines=early_text.splitlines()
     head=lines[0].replace('V20 초기 매집 탐색','V20 통합 탐색')
     out=[head]+lines[1:3]
-    blocks=early_text.split('\n\n')[1:]
+    blocks=[b for b in early_text.split('\n\n')[1:] if any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
     # Preserve risk flags; prioritize accumulation, never call a watch an entry.
     def priority(block):
         first=block.splitlines()[0]
@@ -38,19 +38,13 @@ def compact_report(early_text, full_text=None):
         a=block.splitlines()
         if len(a)<4: continue
         out+=['',a[0],a[1],a[2],a[3].split(' / 대형매수 관측')[0]+(' / '+a[3].rsplit(' / ',1)[-1] if ' / 대형매수 관측' in a[3] else '')]
-        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('관찰 가격','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
-    if not blocks: out+=['초기 신호 없음']
+        out += [l.split(' / 신호 유효')[0] for l in a if l.startswith(('추천 매수가','매수 가능 범위','추격매수 금지','진입 보류','가격 범위 내','체결 500건','동일 호가','매도 물량 흡수'))]
+    if not blocks: out+=['매집 후보 0건']
     if full_text:
         out+=['','정밀 분석 (15분)']
         for l in full_text.splitlines():
-            if l.startswith(('수급 ','V18 병행 모의 연구','신규 모의진입')):
+            if l.startswith(('V18 병행 모의 연구','신규 모의진입')):
                 out.append(l.replace('V18 병행 모의 연구','완화형'))
-        if '관찰 상위 3개 (매수 추천 아님)' in full_text:
-            part=full_text.split('관찰 상위 3개 (매수 추천 아님)',1)[1].strip().split('\n\n')[0]
-            a=part.splitlines()
-            if a:
-                out+=['','정밀 관찰 1순위: '+a[0]]
-                out += [l for l in a[1:] if l.startswith(('가상 진입','가상 기준','대기:','완화형 조건'))]
     out+=['','초기 신호: 다음 탐색까지 참고 · 호가 변동 가능','상세: /분석 종목명 · /추천 · /수익률']
     return '\n'.join(out)
 
@@ -153,7 +147,7 @@ def scan():
             strong=f['buy']>=.55 and f['net']>=.10 and (f['repeat']>=2 or (f['large'] or 0)>=.55)
             early_ok=r['score']>=3 and r['flags']['횡보'] and (r['flags']['OBV 유입'] or f['absorb'])
             wall=wall_change(prev.get('book'),b)
-            if f['buy']<.40 and consecutive:stage='분배·이탈 의심'
+            if f['buy']<.40:stage='분배·이탈 의심'
             elif px>r['resistance']*1.003 and strong:stage='상승 돌파 관찰'
             elif early_ok and strong and consecutive and prev.get('strong'):stage='매집 강화 의심'
             elif early_ok and strong:stage='초기 매집 의심'
@@ -164,6 +158,7 @@ def scan():
             # Do not chase: reference range derived from completed bars, not shifted upward to current ask.
             lo=r['support']; hi=min(r['resistance'],r['px']*1.003)
             risk=hi<=lo or not lo<=px<=hi or b['spread']>.004 or (btc is not None and btc<-.03) or f['partial'] or wall
+            if stage not in ('초기 매집 의심','매집 강화 의심'):continue
             out.append(dict(m=m,r=r,f=f,b=b,stage=stage,duration=duration,wall=wall,lo=lo,hi=hi,risk=risk))
         except Exception:errors['수급/호가 조회']+=1
     out.sort(key=lambda x:(x['stage']=='분배·이탈 의심',x['stage']=='매집 강화 의심',x['r']['score'],x['f']['net']),reverse=True)
@@ -176,8 +171,10 @@ def scan():
         large='표본 없음' if f['large'] is None else f"{f['large']:.1%}"
         text=f"{label(m)} | {stage} | {r['score']}/5\n매도호가 {v.fmt(px)}원 / 30분 {r['change']:+.2%}\n거래대금 {r['ratio']:.1f}배 / 매수 {f['buy']:.1%} / 대형매수 {large}\n표본 CVD(원화 순체결대금) {f['cvd']:+,.0f}원 / 대형매수 관측 {f['repeat']}개 분 / {f['n']}체결"
         text+=f"\n같은 단계 관측 {x['duration']:.0f}분 / 스프레드 {b['spread']:.2%}\n지지 {v.fmt(lo)} / 저항 {v.fmt(r['resistance'])}원"
-        if hi>lo:text+=f"\n관찰 가격 {v.fmt(lo)}~{v.fmt(hi)}원 / 상한 초과 추격 주의"
-        text+='\n'+('진입 보류/위험 확인' if risk else '가격 범위 내 관찰 (매수 확정 아님)')+' / 신호 유효 다음 탐색까지(최대 5분), 호가 변동 가능'
+        if hi>lo:
+            text+=f"\n추천 매수가 (조건부) {v.fmt(lo)}~{v.fmt(hi)}원\n추격매수 금지: {v.fmt(hi)}원 초과"
+        else:text+='\n추천 매수가 없음'
+        text+='\n'+('진입 보류/위험 확인' if risk else '가격 범위 내 (매수 확정 아님)')+' / 신호 유효 다음 탐색까지(최대 15분), 호가 변동 가능'
         if f['partial']:text+='\n체결 500건 제한: 5분 전체 미포함'
         if f['absorb']:text+='\n매도 물량 흡수 가능성'
         if x['wall']:text+='\n동일 호가 매수벽 감소: 체결/취소 구분 불가'
@@ -211,7 +208,8 @@ def main():
     def command_sender(text):
         if str(text).startswith('최근 관찰 후보'):
             z=v.load_state().get('v20',{})
-            text+='\n\nV20 초기 신호 | '+z.get('latest_time','기록 없음')+'\n'+'\n\n'.join(z.get('latest',[])[:3])
+            blocks=[b for b in z.get('latest',[]) if b and any(t in b.splitlines()[0] for t in ('초기 매집 의심','매집 강화 의심'))]
+            text='V20 매집 후보 | '+z.get('latest_time','기록 없음')+'\n'+('\n\n'.join(blocks[:3]) or '매집 후보 0건')+'\n저장된 신호이며 현재 호가 재확인 필요'
         telegram(text)
     v.telegram=command_sender
     try:old.commands()
