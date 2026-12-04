@@ -89,13 +89,52 @@ def flow_sample(m,now):
     delta=float(data[-1]['trade_price'])/float(data[0]['trade_price'])-1
     return dict(n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(bins),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
 
+class BookDataError(ValueError):
+    pass
+
+def validate_book(b, now):
+    if not b: raise BookDataError('호가 응답 없음')
+    try:
+        ts=float(b['timestamp'])
+        age=now-ts/1000
+        if not math.isfinite(age) or abs(age)>45:
+            raise BookDataError(f'호가 시각 지연({age:.0f}초)')
+        u=b['orderbook_units']
+        if not u: raise BookDataError('호가 잔량 데이터 없음')
+        ask=float(u[0]['ask_price']); bid=float(u[0]['bid_price'])
+        if not (math.isfinite(ask) and math.isfinite(bid) and 0<bid<=ask):
+            raise BookDataError('비정상 호가')
+        levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
+        if not all(math.isfinite(x) and x>=0 for x in levels.values()):
+            raise BookDataError('비정상 호가 잔량')
+        return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=now)
+    except (KeyError,IndexError,TypeError) as exc:
+        raise BookDataError('호가 응답 형식 오류') from exc
+
 def book(m):
-    b=v.orderbooks([m]).get(m)
-    if not b or abs(time.time()*1000-int(b['timestamp']))>45000: raise ValueError('stale book')
-    u=b['orderbook_units']; ask=float(u[0]['ask_price']); bid=float(u[0]['bid_price'])
-    if not 0<bid<=ask:raise ValueError('invalid book')
-    levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
-    return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=time.time())
+    for attempt in range(2):
+        b=v.orderbooks([m]).get(m)
+        try:
+            return validate_book(b,time.time())
+        except BookDataError as exc:
+            if attempt==1: raise
+            print('호가 재조회:',m,str(exc),flush=True)
+            time.sleep(.8)
+
+def record_lookup_failure(z,m,stage,exc,now):
+    code=type(exc).__name__
+    detail=str(exc) if isinstance(exc,BookDataError) else code
+    errors=z.setdefault('lookup_errors',{})
+    record=errors.setdefault(m,{'consecutive':0,'total':0})
+    record.update(stage=stage,reason=detail,last_at=now,
+        consecutive=record.get('consecutive',0)+1,total=record.get('total',0)+1)
+    print('모의 조회 오류:',m,stage,detail,flush=True)
+    return f'{stage}: {detail} / 연속 {record["consecutive"]}회'
+
+def clear_lookup_failure(z,m):
+    if m in z.get('lookup_errors',{}):
+        z['lookup_errors'][m]['consecutive']=0
+
 
 def paper5(z):
     return z.setdefault('paper5', {'open':{}, 'closed':[], 'seen':{}})
@@ -189,11 +228,14 @@ def update_exit_controls(q, observations, now):
 def update_paper5(z, now, ctx=None):
     q=paper5(z); lines=[]; observations={}
     for m,p in list(q['open'].items()):
+        stage='호가'
         try:
             b=book(m); bid=b['bid']
             try: f=flow_sample(m,v.utcnow())
-            except Exception: f=None
+            except Exception as exc:
+                print('체결 조회 실패:',m,type(exc).__name__,flush=True); f=None
             observations[m]=(bid,f)
+            stage='모의 상태 처리'
             a=observe_trade(p,bid,f,now); was_first=bool(p.get('first')); was_trail=bool(p.get('trail'))
             status,close=paper5_step(p,bid,f,now)
             if not was_first and p.get('first'): a['first_exit']={'at':now,'bid':bid,'fraction':.5,'net_contribution':p['realized']}
@@ -212,7 +254,10 @@ def update_paper5(z, now, ctx=None):
                 status+=f' / 총 순수익 추정 {profit:+.2%}'
             ret=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
             lines.append(f'모의 보유 V20-5% {label(m)} | {status} | 매수호가 {v.fmt(bid)}원 / 순수익 추정 {ret:+.2%}')
-        except Exception: lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패 / 판단 보류')
+            clear_lookup_failure(z,m)
+        except Exception as exc:
+            detail=record_lookup_failure(z,m,stage,exc,now)
+            lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패({detail}) / 판단 보류')
     update_exit_controls(q,observations,now)
     q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
     q['closed']=q['closed'][-1000:]
