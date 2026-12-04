@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
+from research_v1 import EXCLUDED_MARKETS
 
 API = "https://api.upbit.com/v1"
 STEP = 300
@@ -160,13 +161,13 @@ def main():
     end=args.end//STEP*STEP
     start=end-args.days*86400
     split=end-7*86400
-    markets=sorted(x["market"] for x in get("/market/all") if x["market"].startswith("KRW-"))
+    markets=sorted(x["market"] for x in get("/market/all") if x["market"].startswith("KRW-") and x["market"] not in EXCLUDED_MARKETS)
     reg=regimes([fetch(m,start-4*3600,end) for m in ("KRW-BTC","KRW-ETH")])
     root=Path("historical_results")
     root.mkdir(exist_ok=True)
     output=root/f"shard-{args.shard}.json"
     report={"version":"historical-v1","days":args.days,"start":start,"split":split,"end":end,
-        "universe":"currently listed KRW markets; survivorship bias","fee_each_side":FEE,"slippage_each_side":SLIP,
+        "universe":"currently listed KRW markets, user exclusions applied; survivorship bias","excluded_markets":sorted(EXCLUDED_MARKETS),"fee_each_side":FEE,"slippage_each_side":SLIP,
         "limitations":["candle-only proxy, no historical orderbook or trade-side flow","missing-bar outcomes censored and counted; missing signal bars excluded",
         "holdout for evaluation only, not optimization","returns are individual hypothetical trades, not portfolio returns"],
         "markets":{},"errors":{}}
