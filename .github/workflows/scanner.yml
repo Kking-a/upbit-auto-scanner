@@ -23,10 +23,16 @@ jobs:
           python-version: '3.11'
 
       - name: Install packages
-        run: pip install requests numpy pandas
+        run: pip install requests numpy pandas keyring websockets
 
       - name: Validate scanner syntax
         run: python -m py_compile v20.py research_v1.py pc_live_notify.py pc_live_sync.py pc_live_pilot.py
+
+      - name: Verify PC research and immediate notification rules
+        run: |
+          python pc_live_pilot.py --self-test
+          python pc_live_notify.py --self-test
+          python pc_live_sync.py --self-test
 
       - name: Verify safe PC report fallback
         run: |
