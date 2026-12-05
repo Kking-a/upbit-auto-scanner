@@ -172,7 +172,7 @@ def audit_state(z):
 
 def entry_record(m,r,f,b,ctx,lev,ts):
     return dict(version=AUDIT_VERSION,market=m,entered_at=ts,market_regime=ctx['regime'],
-        market_trends=ctx.get('trends',{}),entry=lev['entry'],stop=lev['stop'],t1=lev['t1'],t2=lev['t2'],
+        setup=lev.get("setup","simple5"),market_trends=ctx.get('trends',{}),entry=lev['entry'],stop=lev['stop'],t1=lev['t1'],t2=lev['t2'],
         upper=lev['upper'],fee_per_side=FEE5,spread=b['spread'],initial_bid=b['bid'],
         chart={k:r[k] for k in ('px','support','ratio','change','vwap','obv','rising','cash','real','range4')},
         flow={k:f[k] for k in ('n','buy','cvd','net','large','repeat','partial','absorb','span')},
@@ -357,7 +357,8 @@ def early(m,now):
     vw=sum(cash[-12:])/sum(vol[-12:]) if sum(vol[-12:])>0 else 0
     ch=p[-1]/p[-7]-1
     obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(42,48))/max(sum(vol[-6:]),1e-12)
-    return dict(m=m,px=p[-1],support=min(lo[-6:]),ratio=ratio,change=ch,vwap=vw,obv=obv,rising=min(lo[-3:])>=min(lo[-6:-3]),cash=sum(cash[-6:]),real=sum(not r['synthetic'] for r in rows),range4=max(hi)/min(lo)-1)
+    return dict(m=m,px=p[-1],support=min(lo[-6:]),ratio=ratio,change=ch,vwap=vw,obv=obv,rising=min(lo[-3:])>=min(lo[-6:-3]),cash=sum(cash[-6:]),real=sum(not r['synthetic'] for r in rows),range4=max(hi)/min(lo)-1,
+        recent_support=min(lo[-3:]),recent_high=max(hi[-6:]))
 
 def precheck(r):
     # Research defaults, not backtested; minimum 30-minute KRW turnover 10m.
@@ -384,6 +385,30 @@ def assess(r,f,b,ctx):
     risk=-net5(px,stop)
     if not 0<risk<=.025 or net5(px,t2)/risk<2: return None,'손절 위험/손익비 미달'
     return dict(entry=px,stop=stop,t1=t1,t2=t2,upper=upper),None
+
+def breakout_chart(r):
+    return bool(r and r["m"] not in NON_TRADE_MARKETS and .03<=r["change"]<=.15
+        and r["cash"]>=20_000_000 and r["ratio"]>=2 and r["obv"]>0 and r["rising"]
+        and r.get("recent_high",0)>0 and r["px"]>=r["recent_high"]*.99
+        and r.get("recent_support",0)>0)
+
+def candidate_precheck(r):
+    return None if breakout_chart(r) else precheck(r)
+
+def assess_candidate(r,f,b,ctx):
+    if not breakout_chart(r): return assess(r,f,b,ctx)
+    if ctx["regime"] in ("급락","데이터 부족"): return None,"시장 위험"
+    if not usable_flow(f) or f["partial"] or f["n"]<15 or f["buy"]<.70 or f["net"]<.40:
+        return None,"급등 후 추가 수급 부족"
+    if not 0<=b["spread"]<=.003: return None,"급등 후 스프레드 초과"
+    px=b["ask"]; upper=tick_round(min(r["px"]*1.005,r["recent_high"]*1.005),False)
+    stop=tick_round(r["recent_support"]*.995,False)
+    if not 0<stop<b["bid"]<=px<=upper: return None,"급등 후 추격 위험"
+    t1=tick_round(px*(1+FEE5)/(1-FEE5)*1.03,True)
+    t2=tick_round(px*(1+FEE5)/(1-FEE5)*1.05,True)
+    risk=-net5(px,stop)
+    if not 0<risk<=.025 or net5(px,t2)/risk<2: return None,"급등 후 손절 위험"
+    return dict(entry=px,stop=stop,t1=t1,t2=t2,upper=upper,setup="breakout5"),None
 
 def summary(z):
     q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5' and x.get('m') not in NON_TRADE_MARKETS]
@@ -437,6 +462,10 @@ def strong_setup(a):
     """Fixed, conservative research gate; not a calibrated probability."""
     try:
         f=a["flow"]; r=a["chart"]
+        if a.get("setup")=="breakout5":
+            return (not f["partial"] and f["n"]>=15 and f["buy"]>=.70 and f["net"]>=.40
+                    and r["ratio"]>=2 and r["obv"]>0 and r["rising"]
+                    and .03<=r["change"]<=.15 and 0<=a["spread"]<=.003)
         return (not f["partial"] and f["n"]>=15 and f["buy"]>=.65 and f["net"]>=.20
                 and r["ratio"]>=1.5 and r["obv"]>0 and r["rising"]
                 and -.003<=r["change"]<=.02 and 0<=a["spread"]<=.003)
@@ -446,7 +475,7 @@ def strong_setup(a):
 def alert_evidence(z,a,now):
     if not strong_setup(a): return None
     cohort=[t for t in z.get("analysis_log",{}).get("trades",[])
-            if t.get("exit_policy")=="confirmed_v2" and t.get("strategy")=="simple5"
+            if t.get("exit_policy")=="confirmed_v2" and t.get("strategy")==a.get("setup","simple5")
             and t.get("market") not in NON_TRADE_MARKETS
             and t.get("market_regime")==a.get("market_regime")
             and isinstance(t.get("exited_at"),(int,float)) and 0<=now-t["exited_at"]<=30*86400
@@ -471,6 +500,9 @@ def interest_setup(r,f,b,ctx):
     try:
         if r["m"] in NON_TRADE_MARKETS or ctx["regime"] in ("급락","데이터 부족"):
             return None
+        if breakout_chart(r):
+            lev,_=assess_candidate(r,f,b,ctx)
+            return dict(lev,ceiling=lev["upper"]) if lev else None
         if precheck(r) or not usable_flow(f): return None
         if f["buy"]<(.60 if ctx["regime"]=="하락" else .55) or f["net"]<.10:
             return None
@@ -487,7 +519,8 @@ def interest_history(z,now):
             and x["m"] not in NON_TRADE_MARKETS]
 
 def interest_note(m,levels,lev,upgrade=False):
-    title="관심 후보 · 조건 강화 (검증 부족)" if upgrade else "관심 후보 · 초기 매집 추정 (검증 부족)"
+    title=("관심 후보 · 급등 후 추가 상승 조건 (검증 부족)" if lev and lev.get("setup")=="breakout5" else
+           "관심 후보 · 새로운 진입 조건 (검증 부족)" if upgrade else "관심 후보 · 초기 매집 추정 (검증 부족)")
     if lev:
         return (compact_candidate(m,lev,title).replace("추천 매수가:","관찰 가격대:")
                 +"\n관찰 유효 1시간 · 목표가 가상 기준 · 수익 확률 미검증 · 매수 추천 아님")
@@ -505,7 +538,7 @@ def select_interest(z,candidates,priority,now):
             latest[x["m"]]=dict(x,stage=3)
     out=[]
     for a in sorted(candidates,key=lambda a:(a["stage"],a["score"]),reverse=True):
-        if len(out)>=2 or hourly>=INTEREST_HOURLY_CAP: break
+        if len(out)>=2: break
         m=a["m"]
         if m in priority or m in NON_TRADE_MARKETS: continue
         if not 0<=now-a["at"]<=120: continue
@@ -515,8 +548,12 @@ def select_interest(z,candidates,priority,now):
                      and now-prev["at"]<=INTEREST_VALID
                      and a["levels"]["entry"]<=prev["levels"]["ceiling"]
                      and a["levels"]["entry"]>prev["levels"]["stop"])
-        if recent and not upgrade: continue
-        item=dict(m=m,at=now,stage=a["stage"],levels=a["levels"])
+        fresh_episode=bool(a["stage"]==2 and a.get("episode") and (not prev or a["episode"]!=prev.get("episode"))
+                           and (not prev or now-prev["at"]>=300))
+        if recent and not upgrade and not fresh_episode: continue
+        if hourly>=INTEREST_HOURLY_CAP and not fresh_episode: continue
+        upgrade=upgrade or bool(prev and fresh_episode)
+        item=dict(m=m,at=now,stage=a["stage"],levels=a["levels"],episode=a.get("episode"))
         history.append(item); latest[m]=item; hourly+=1
         out.append(dict(new=True,text=interest_note(m,a["levels"],a["lev"],upgrade)))
     z["interest_alerts"]=history
@@ -554,7 +591,7 @@ def missed_alerts(s):
                 observed=interest_setup(r,f,b,ctx) if r else None
                 if not observed:
                     rows.append(prefix+" / 관심 후보 / 현재 조건 미충족"); continue
-                fresh,_=assess(r,f,b,ctx)
+                fresh,_=assess_candidate(r,f,b,ctx)
                 if fresh: fresh["upper"]=min(fresh["upper"],lev["ceiling"])
                 observed["ceiling"]=min(observed["ceiling"],lev["ceiling"])
                 age_note=" / 기존 신호 만료, 현재 조건 재관측" if now-item["at"]>INTEREST_VALID else " / 현재 조건 재확인"
@@ -567,7 +604,7 @@ def missed_alerts(s):
             if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
             if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
                 rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 가격 이탈·추격 금지"); continue
-            fresh,reason=assess(r,f,b,ctx) if r and not precheck(r) else (None,"조건 미달")
+            fresh,reason=assess_candidate(r,f,b,ctx) if r and not candidate_precheck(r) else (None,"조건 미달")
             if not fresh or not alert_evidence(z,entry_record(m,r,f,b,ctx,fresh,now),now):
                 rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 재검증 미통과"); continue
             fresh["upper"]=min(fresh["upper"],lev["ceiling"])
@@ -608,7 +645,7 @@ def scan():
         try:
             time.sleep(.2); r=early(m,v.utcnow())
             if not r: charts[m]=(None,'거래봉 부족'); counts['거래봉 부족']+=1; continue
-            analyzed+=1; why='스테이블코인 시장 관찰 전용' if m in MARKET_ONLY else precheck(r); charts[m]=(r,why)
+            analyzed+=1; why='스테이블코인 시장 관찰 전용' if m in MARKET_ONLY else candidate_precheck(r); charts[m]=(r,precheck(r) if m not in MARKET_ONLY else why)
             if why: counts[why]+=1; continue
             ranked.append(r)
         except Exception: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1
@@ -618,20 +655,26 @@ def scan():
     messages=[]; compact=[]; notify_entries=[]; interest_candidates=[]; priority_markets=set(); qualified=0; opened=0; capacity_skips=0; repeat_skips=0
     z["selective_alerts"]=alert_history(z,epoch)
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
+    condition=z.setdefault("interest_conditions",{})
+    for m,(r,why) in charts.items():
+        if r and candidate_precheck(r) and m in condition: condition[m]["ready"]=False
     for r in selected:
         if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; continue
         m=r['m']; lev=None
         try:
             time.sleep(.2); f=flow_sample(m,v.utcnow()); b=book(m)
             if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
-            lev,why=assess(r,f,b,ctx)
-            observations[m]=(f,b,lev,why)
+            lev,why=assess_candidate(r,f,b,ctx)
+            observations[m]=(f,b,None,"breakout separate") if breakout_chart(r) else (f,b,lev,why)
+            state=condition.setdefault(m,{"ready":False})
+            if lev and not state.get("ready"): state.update(ready=True,episode=str(time.time()))
+            elif not lev: state["ready"]=False
             interest=interest_setup(r,f,b,ctx)
             if interest:
                 if lev:
                     k=(1-FEE5)/(1+FEE5)
                     interest["ceiling"]=max(lev["entry"],tick_round(min(lev["upper"],k*lev["stop"]/.975,k*(lev["t2"]+2*lev["stop"])/3),False))
-                interest_candidates.append(dict(m=m,at=time.time(),stage=2 if lev else 1,levels=interest,lev=lev,score=f["buy"]+min(r["ratio"],5)/10))
+                interest_candidates.append(dict(m=m,at=time.time(),stage=2 if lev else 1,levels=interest,lev=lev,episode=state.get("episode") if lev else None,score=f["buy"]+min(r["ratio"],5)/10))
             if why: counts[why]+=1; continue
             qualified+=1; text=describe(r,f,lev); messages.append(text)
             if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
@@ -642,12 +685,12 @@ def scan():
             if len(q['open'])>=CAP5:
                 capacity_skips+=1; compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 모의 보유 한도'))); continue
             # Check fresh ask and recompute all risk/targets before hypothetical fill.
-            fresh=book(m); lev2,why=assess(r,f,fresh,ctx)
+            fresh=book(m); lev2,why=assess_candidate(r,f,fresh,ctx)
             if why:
                 counts['진입 직전 '+why]+=1
                 compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 조건 이탈 (이전 기준가)')))
                 continue
-            ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy='simple5',audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
+            ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy=lev2.get('setup','simple5'),audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
             # Compare the revised exit against the original with exactly the same entry.
             pair_id=m+':'+str(ts)
             pos=q['open'][m]
@@ -658,7 +701,7 @@ def scan():
                 k=(1-FEE5)/(1+FEE5)
                 ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
                 z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence))
-                note=compact_candidate(m,lev2,"통계 기준 통과 · 모의진입")
+                note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
                 priority_markets.add(m)
@@ -680,7 +723,7 @@ def scan():
             if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
             interest=interest_setup(r,f,b,ctx)
             if not interest or b["ask"]>a["levels"]["ceiling"] or b["bid"]<=a["levels"]["stop"]: continue
-            lev,_=assess(r,f,b,ctx)
+            lev,_=assess_candidate(r,f,b,ctx)
             interest["ceiling"]=min(interest["ceiling"],a["levels"]["ceiling"])
             if lev:
                 lev["upper"]=min(lev["upper"],interest["ceiling"])
@@ -750,7 +793,7 @@ def main():
             text=f'{label(m)} | 현재 매도호가 {fmt(b["ask"])}원 / 매수호가 {fmt(b["bid"])}원\n시장: {ctx["regime"]}'
             if cost is not None and float(cost)>0: text+=f'\n입력 매수단가 대비 순수익 추정 {net5(float(cost),b["bid"]):+.2%}'
             if not r: return text+'\n거래봉 부족'
-            why=precheck(r); lev,reason=assess(r,f,b,ctx)
+            why=candidate_precheck(r); lev,reason=assess_candidate(r,f,b,ctx)
             return text+'\n'+(describe(r,f,lev) if not why and lev else '진입 보류: '+(why or reason))
         except Exception: return f'{label(m)} | 데이터 조회 실패'
     old.analysis=analysis
