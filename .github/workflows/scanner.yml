@@ -92,7 +92,23 @@ jobs:
           assert set(z["paper5"]["open"])=={"KRW-TEST"}
           assert len(z["paper5"]["market_only_archive"])==1 and len(z["paper5"]["closed"])==1
           assert not v20.interest_history({"interest_alerts":[{"m":"KRW-RLUSD","at":now}]},now)
-          print("PC fallback, selective, interest and market-only notification checks passed")
+          # New episodes bypass cooldown, unchanged episodes do not.
+          z={}
+          first=dict(candidate("KRW-TEST",now,2),episode="a")
+          assert v20.select_interest(z,[first],set(),now)
+          assert not v20.select_interest(z,[dict(first,at=now+300)],set(),now+300)
+          assert v20.select_interest(z,[dict(first,at=now+600,episode="b")],set(),now+600)
+          jump=dict(chart,change=.06,ratio=3,recent_high=1000,recent_support=990)
+          strong_flow=dict(flow,buy=.75,net=.50)
+          levels,why=v20.assess_candidate(jump,strong_flow,quote,ctx)
+          assert levels and levels["setup"]=="breakout5" and why is None
+          assert not v20.assess_candidate(jump,flow,quote,ctx)[0]
+          assert not v20.assess_candidate(dict(jump,recent_support=950),strong_flow,quote,ctx)[0]
+          assert not v20.assess_candidate(jump,strong_flow,quote,dict(regime="급락"))[0]
+          breakout=dict(a,setup="breakout5",chart=dict(a["chart"],ratio=3,change=.06))
+          assert v20.strong_setup(breakout)
+          assert not v20.alert_evidence({"analysis_log":{"trades":[outcome(i,True) for i in range(40)]}},breakout,1000)
+          print("PC fallback, selective, interest, new episodes and breakout checks passed")
           PY
 
       - name: Verify independent entry risk labels
