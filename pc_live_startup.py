@@ -14,7 +14,8 @@ import time
 BASE=Path(__file__).resolve().parent
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"UpbitResearch"
 TASKS={"collector":["pc_live_pilot.py","--seconds","0"],
-       "notifier":["pc_live_notify.py"]}
+       "notifier":["pc_live_notify.py"],
+       "sync":["pc_live_sync.py","--loop"]}
 NAME="UpbitResearch"
 def startup():
     return Path(os.environ["APPDATA"])/"Microsoft"/"Windows"/"Start Menu"/"Programs"/"Startup"/(NAME+".lnk")
@@ -105,6 +106,8 @@ def main():
     elif a.status:
         f=ROOT/"supervisor-status.txt"
         print(f.read_text(encoding="utf-8") if f.exists() else "Not started")
+        sf=ROOT/"sync-status.txt"
+        print("Last sync (UTC): "+(sf.read_text(encoding="utf-8") if sf.exists() else "Not confirmed"))
     elif a.stop:
         ROOT.mkdir(parents=True,exist_ok=True)
         (ROOT/"stop.request").touch()
