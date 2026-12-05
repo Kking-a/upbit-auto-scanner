@@ -125,6 +125,9 @@ def run():
     if not send(token,chat,"PC 실시간 연구 알림 시작 | 실제 주문 없음 | 기존 GitHub 보고 유지"):
         raise SystemExit("Telegram startup test failed")
     started=time.time()
+    health=ROOT.parent/"notifier-health.txt"
+    health_ok=True
+    health_written=0
     names=load_names()
     names_checked=time.monotonic()
     offsets={}
@@ -159,11 +162,21 @@ def run():
                 hits.append((shock,r,labels))
                 last[(m,group)]=now
         if hits:
-            send(token,chat,message(hits,names))
+            health_ok=send(token,chat,message(hits,names))
+            health_written=0
             print("Research alert batch:",len(hits),flush=True)
         last={k:v for k,v in last.items() if now-v<3600}
         offsets={p:v for p,v in offsets.items() if p.exists() and
                  (p.name=="events-"+today+".jsonl.gz" or now-p.stat().st_mtime<120)}
+        if time.monotonic()-health_written>=15:
+            try:
+                health.parent.mkdir(parents=True,exist_ok=True)
+                temp=health.with_suffix(".tmp")
+                temp.write_text("OK" if health_ok else "FAIL",encoding="utf-8")
+                os.replace(temp,health)
+                health_written=time.monotonic()
+            except OSError:
+                pass
         time.sleep(3)
 
 def selftest():
