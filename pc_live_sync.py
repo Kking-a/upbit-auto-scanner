@@ -16,12 +16,13 @@ from pc_live_notify import read_members
 
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"UpbitResearch"
 LIVE=ROOT/"live"
-STATE=ROOT/"sync-state-v1.json"
+STATE=ROOT/"sync-state-market-only-v2.json" # Rebuild retained aggregates; preserve old state file.
 API="https://api.github.com/repos/Kking-a/upbit-pc-research"
 DEST="/contents/pc_summary.json"
 LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilience_proxy",
         "up3_short_window","down3_short_window"}
 HORIZONS={60,300,900,1800,3600}
+MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 
 def fresh():
     return {"version":1,"offsets":{},"days":{}}
@@ -32,6 +33,7 @@ def collect(s, day, rows):
         for r in row.get("records",[]):
             labels=set(r.get("labels",[])) & LABELS
             m=r.get("m","")
+            if m in MARKET_ONLY: continue
             if not m.startswith("KRW-") or not m[4:].isalnum() or len(m)>24:
                 continue
             if r.get("kind")=="observation":
@@ -101,7 +103,7 @@ def publish(s):
         if r.status_code not in (200,404):
             raise RuntimeError("File check HTTP "+str(r.status_code))
         data={"version":"pc-aggregate-v1","updated_utc":datetime.now(timezone.utc).isoformat(),
-              "note":"UTC file days; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible.",
+              "note":"UTC file days; stablecoins excluded from return aggregates, raw local market summaries retained; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible.",
               "days":s["days"]}
         payload=json.dumps(data,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()
         if len(payload)>1_000_000:
@@ -166,6 +168,8 @@ def selftest():
         {"kind":"outcome","m":"KRW-TEST","labels":["buy_flow_reversal"],"horizon_sec":300,"net":None}]}])
     z=s["days"]["20261205"]["outcomes"]["buy_flow_reversal:300"]
     assert z["n"]==1 and z["missing"]==1 and z["up3"]==1 and z["up5"]==0
+    collect(s,"20261205",[{"records":[{"kind":"observation","m":"KRW-RLUSD","labels":["buy_flow_reversal"]},{"kind":"outcome","m":"KRW-RLUSD","labels":["buy_flow_reversal"],"horizon_sec":300,"net":.05}]}])
+    assert z["n"]==1 and "KRW-RLUSD" not in s["days"]["20261205"]["markets"]
     print("Sync self-test OK")
 
 if __name__=="__main__":
