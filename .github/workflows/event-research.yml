@@ -1,0 +1,48 @@
+name: Historical up-down event research
+on:
+  push:
+    paths:
+      - '.github/workflows/event-research.yml'
+      - 'historical_event_study.py'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Historical days (7-90)'
+        default: '90'
+      offset:
+        description: 'Market batch offset (8 markets per batch)'
+        default: '0'
+      end:
+        description: 'Fixed UTC epoch end, blank for current time'
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: historical-event-research
+  cancel-in-progress: false
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy<3' 'pandas<3' requests
+      - run: python -m py_compile historical_event_study.py
+      - run: python historical_event_study.py --self-test
+      - name: Bounded historical batch
+        env:
+          DAYS: ${{ inputs.days || '7' }}
+          OFFSET: ${{ inputs.offset || '0' }}
+          END: ${{ inputs.end }}
+        run: |
+          python historical_event_study.py --days "$DAYS" --offset "$OFFSET" --end "${END:-$(date -u +%s)}" --limit 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: event-study
+          path: historical_results/event_study/
+          if-no-files-found: warn
+          retention-days: 14
