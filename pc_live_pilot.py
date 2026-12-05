@@ -37,7 +37,8 @@ def fresh():
     return {"n": 0, "buy_krw": 0.0, "sell_krw": 0.0, "o": None,
             "h": None, "l": None, "c": None, "book_n": 0,
             "bid": None, "ask": None, "max_spread": None,
-            "bid_depth_krw": None, "ask_depth_krw": None}
+            "bid_depth_krw": None, "ask_depth_krw": None,
+            "large_buy_krw": 0.0, "large_sell_krw": 0.0, "large_buy_n": 0, "large_sell_n": 0}
 
 def positive(x):
     return isinstance(x, (int, float)) and math.isfinite(x) and x > 0
@@ -53,6 +54,9 @@ def ingest(rows, d):
         a = rows[m]
         a["n"] += 1
         a["buy_krw" if side == "BID" else "sell_krw"] += p * v
+        if p*v>=1_000_000:
+            key="large_buy" if side=="BID" else "large_sell"
+            a[key+"_krw"]+=p*v; a[key+"_n"]+=1
         if a["o"] is None:
             a["o"] = a["h"] = a["l"] = p
         a["h"] = max(a["h"], p)
@@ -103,6 +107,85 @@ def store(record, kind="summary"):
         out.write(payload)
 
 
+WINDOWS=(60,300,900,1800,3600)
+PRE_LABELS=("prebreakout_flow","prebreakout_depth","prebreakout_compression")
+
+def window_features(history,now,seconds):
+    # Only observations already available at this timestamp; missing windows stay missing.
+    current=[x for x in history if 0<=now-x["at"]<seconds]
+    previous=[x for x in history if seconds<=now-x["at"]<2*seconds]
+    expected=seconds/STEP
+    if len(current)<.8*expected or len(previous)<.8*expected: return None
+    if now-current[-1]["at"]>STEP*1.5 or current[-1]["at"]-current[0]["at"]<seconds*.7: return None
+    def total(xs,k): return sum(x.get(k,0) or 0 for x in xs)
+    cash=total(current,"cash"); oldcash=total(previous,"cash")
+    buy=total(current,"buy_cash"); oldbuy=total(previous,"buy_cash")
+    mid=current[-1]["mid"]; lo=min(x["mid"] for x in current); hi=max(x["mid"] for x in current)
+    old_depth=[x for x in previous if positive(x.get("ask_depth")) and positive(x.get("bid_depth"))]
+    new_depth=[x for x in current if positive(x.get("ask_depth")) and positive(x.get("bid_depth"))]
+    depth={}
+    if len(old_depth)>=.8*expected and len(new_depth)>=.8*expected:
+        ob=total(old_depth,"bid_depth")/len(old_depth); oa=total(old_depth,"ask_depth")/len(old_depth)
+        nb=total(new_depth,"bid_depth")/len(new_depth); na=total(new_depth,"ask_depth")/len(new_depth)
+        depth={"bid_change":nb/ob-1,"ask_change":na/oa-1,"imbalance":(nb-na)/(nb+na)}
+    oldrange=max(x["mid"] for x in previous)/min(x["mid"] for x in previous)-1
+    return dict(move=mid/current[0]["mid"]-1,range=hi/lo-1,old_range=oldrange,
+        cash=cash,cash_ratio=(cash/len(current))/(oldcash/len(previous)) if oldcash>0 else None,
+        buy=buy/cash if cash else None,old_buy=oldbuy/oldcash if oldcash else None,
+        large_buy=total(current,"large_buy"),large_sell=total(current,"large_sell"),
+        large_buy_n=total(current,"large_buy_n"),large_sell_n=total(current,"large_sell_n"),
+        trades=total(current,"n"),spread=current[-1]["spread"],**depth)
+
+def prebreakout_labels(features):
+    f=features.get("300") or {}; slow=features.get("900") or {}
+    if not (positive(f.get("cash_ratio")) and positive(f.get("buy")) and f.get("cash",0)>=3_000_000
+            and f.get("trades",0)>=20 and 0<=f.get("spread",1)<=.004
+            and -.005<=f.get("move",1)<=.02 and f.get("range",1)<=.04): return []
+    labels=[]
+    if f["cash_ratio"]>=1.5 and f["buy"]>=.60 and f.get("old_buy") is not None and f["buy"]-f["old_buy"]>=.12:
+        labels.append("prebreakout_flow")
+    # Depth change is only a proxy; cancellation and actual wall consumption cannot be distinguished here.
+    if f["buy"]>=.60 and f.get("ask_change",0)<=-.20 and f.get("bid_change",0)>=.10 and f.get("imbalance",-1)>=.10:
+        labels.append("prebreakout_depth")
+    if slow and slow.get("old_range",0)>0 and slow["range"]<=slow["old_range"]*.65 and f["cash_ratio"]>=1.3 and f["buy"]>=.55:
+        labels.append("prebreakout_compression")
+    return labels
+
+class PreShockStudy:
+    """Prospective minute snapshots; later shocks compare strictly earlier features."""
+    def __init__(self):
+        self.hist=defaultdict(lambda:deque(maxlen=730))
+        self.baselines=defaultdict(lambda:deque(maxlen=70))
+        self.bucket={}
+        self.shocks={}
+        self.signals={}
+    def update(self,m,q):
+        now=q["at"]; hist=self.hist[m]; hist.append(q)
+        if self.bucket.get(m)==int(now//60): return [],[],None
+        self.bucket[m]=int(now//60)
+        features={str(h):f for h in WINDOWS if (f:=window_features(hist,now,h)) is not None}
+        labels=prebreakout_labels(features)
+        baselines=self.baselines[m]; events=[]
+        for h in WINDOWS:
+            prior=[x for x in baselines if abs(now-x["at"]-h)<=35]
+            if not prior: continue
+            base=min(prior,key=lambda x:abs(now-x["at"]-h))
+            move=q["mid"]/base["mid"]-1
+            # Include neutral comparison windows on a fixed 15-minute baseline cadence.
+            direction="up" if move>=.03 else "down" if move<=-.03 else "neutral"
+            key=(m,h,direction)
+            if direction=="neutral":
+                if int(base["at"]//60)%15!=0: continue
+            elif now-self.shocks.get(key,-1e12)<max(300,h): continue
+            self.shocks[key]=now
+            events.append(dict(kind="shock_audit",m=m,at=now,baseline_at=base["at"],horizon_sec=h,
+                direction=direction,move=move,net=q["bid"]*(1-FEE)/(base["ask"]*(1+FEE))-1,
+                baseline_labels=base["labels"],baseline_features=base["features"]))
+        baselines.append(dict(at=now,mid=q["mid"],ask=q["ask"],labels=labels,features=features))
+        # A continuing signal is not a new event; allow a new episode after conditions disappear.
+        prior_labels=self.signals.get(m,set()); new=set(labels)-prior_labels; self.signals[m]=set(labels)
+        return events,sorted(new),features
+
 class Study:
     """Observation-only hypotheses; every outcome uses later bid and baseline ask."""
     def __init__(self):
@@ -110,6 +193,7 @@ class Study:
         self.pending = defaultdict(list)
         self.last = {}
         self.ready = {}
+        self.pre_shock=PreShockStudy()
     def batch(self, rows, end, complete=True):
         records = []
         if not complete:
@@ -123,7 +207,16 @@ class Study:
             buy = a["buy_krw"]/cash if cash else None
             q = {"at":end,"mid":mid,"ask":a["ask"],"bid":a["bid"],"cash":cash,
                  "buy":buy,"n":a["n"],"spread":(a["ask"]-a["bid"])/mid,
-                 "bid_depth":a["bid_depth_krw"],"ask_depth":a["ask_depth_krw"]}
+                 "bid_depth":a["bid_depth_krw"],"ask_depth":a["ask_depth_krw"],
+                 "buy_cash":a["buy_krw"],"large_buy":a.get("large_buy_krw",0),"large_sell":a.get("large_sell_krw",0),
+                 "large_buy_n":a.get("large_buy_n",0),"large_sell_n":a.get("large_sell_n",0)}
+            shock_events,pre_labels,pre_features=self.pre_shock.update(m,q)
+            records.extend(shock_events)
+            if pre_labels:
+                key=uuid.uuid4().hex
+                records.append(dict(kind="observation",id=key,m=m,at=end,labels=pre_labels,
+                    quote=q,prebreakout_features=pre_features,move=(pre_features.get("300") or {}).get("move",0)))
+                self.pending[m].append(dict(id=key,at=end,ask=q["ask"],labels=pre_labels,done=set()))
             hist = self.hist[m]
             prior = [x for x in hist if 0 < end-x["at"] <= 330]
             # Forward outcomes, with missing observations explicitly left missing.
@@ -234,6 +327,15 @@ def selftest():
     stable=Study()
     assert all(not stable.batch({"KRW-RLUSD":a},2000+i*10) for i in range(30))
     assert not stable.pending
+    # Verify strictly earlier features, missing windows, and neutral/shock labels.
+    hist=[dict(at=i*10,mid=100,ask=100.1,bid=99.9,cash=100000,buy_cash=60000,n=5,spread=.002,bid_depth=100000,ask_depth=100000) for i in range(120)]
+    assert window_features(hist,1190,300)["buy"]==.6
+    assert window_features(hist[-5:],1190,300) is None
+    sh=PreShockStudy(); audit=[]
+    for i,x in enumerate(hist):
+        x=dict(x,mid=104 if i>=90 else 100,ask=104.1 if i>=90 else 100.1,bid=103.9 if i>=90 else 99.9)
+        events,_,_=sh.update("KRW-TEST",x); audit.extend(events)
+    assert any(x["direction"]=="up" and x["baseline_at"]<x["at"] for x in audit)
     print("Research self-test OK")
 
 async def run(seconds):
