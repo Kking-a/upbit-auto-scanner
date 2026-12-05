@@ -132,7 +132,8 @@ def commands():
             v.save(s); continue
         try:
             cmd=text[0].split('@')[0]; q=cohort(s)
-            if cmd=='/분석' and len(text)==2: answer=analysis(text[1].upper())
+            if cmd=='/내아이디' and len(text)==1: answer='Chat ID: '+owner
+            elif cmd=='/분석' and len(text)==2: answer=analysis(text[1].upper())
             elif cmd=='/보유' and len(text)==3:
                 cost=float(text[2].replace(',',''))
                 if not math.isfinite(cost) or cost<=0: raise ValueError()
