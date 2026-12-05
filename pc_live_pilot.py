@@ -7,7 +7,7 @@ import math
 import os
 import time
 import uuid
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,7 +17,10 @@ from websockets.asyncio.client import connect
 WS = "wss://api.upbit.com/websocket/v1"
 MARKETS = "https://api.upbit.com/v1/market/all"
 EXCLUDED = {"KRW-BTT", "KRW-THETA", "KRW-SNT"}
-LIMIT = 10_000_000_000
+LIMIT = 2_000_000_000
+EVENT_LIMIT = 1_000_000_000
+SUMMARY_DAYS = 7
+FEE = .0005
 STEP = 10
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UpbitResearch" / "live"
 
@@ -72,24 +75,130 @@ def ingest(rows, d):
         return True
     return False
 
-def store(record):
+def store(record, kind="summary"):
     ROOT.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
-    path = ROOT / ("summary-" + stamp + ".jsonl.gz")
+    path = ROOT / (kind + "-" + stamp + ".jsonl.gz")
     payload = gzip.compress((json.dumps(record, separators=(",", ":"), allow_nan=False)+"\n").encode())
-    files = sorted(ROOT.glob("summary-*.jsonl.gz"))
+    files = sorted(ROOT.glob(kind + "-*.jsonl.gz"))
+    limit = LIMIT if kind == "summary" else EVENT_LIMIT
+    if kind == "summary":
+        cutoff = time.time() - SUMMARY_DAYS*86400
+        for f in files[:]:
+            if f != path and datetime.strptime(f.name[8:16], "%Y%m%d").replace(tzinfo=timezone.utc).timestamp()+86400 < cutoff:
+                f.unlink()
+                files.remove(f)
     size = sum(f.stat().st_size for f in files)
     for f in files:
-        if size + len(payload) <= LIMIT:
+        if size + len(payload) <= limit:
             break
         if f != path:
             n = f.stat().st_size
             f.unlink()
             size -= n
-    if size + len(payload) > LIMIT:
+    if size + len(payload) > limit:
         raise OSError("Research disk limit reached; recording stopped.")
     with path.open("ab") as out:
         out.write(payload)
+
+
+class Study:
+    """Observation-only hypotheses; every outcome uses later bid and baseline ask."""
+    def __init__(self):
+        self.hist = defaultdict(lambda: deque(maxlen=40))
+        self.pending = defaultdict(list)
+        self.last = {}
+    def batch(self, rows, end, complete=True):
+        records = []
+        if not complete:
+            return records
+        for m, a in rows.items():
+            if not (positive(a.get("bid")) and positive(a.get("ask")) and a["book_n"]):
+                continue
+            mid = (a["bid"]+a["ask"])/2
+            cash = a["buy_krw"] + a["sell_krw"]
+            buy = a["buy_krw"]/cash if cash else None
+            q = {"at":end,"mid":mid,"ask":a["ask"],"bid":a["bid"],"cash":cash,
+                 "buy":buy,"n":a["n"],"spread":(a["ask"]-a["bid"])/mid,
+                 "bid_depth":a["bid_depth_krw"],"ask_depth":a["ask_depth_krw"]}
+            hist = self.hist[m]
+            prior = [x for x in hist if 0 < end-x["at"] <= 330]
+            # Forward outcomes, with missing observations explicitly left missing.
+            still = []
+            for p in self.pending[m]:
+                elapsed = end-p["at"]
+                for h in (60,300,900,1800,3600):
+                    if h not in p["done"] and elapsed >= h:
+                        p["done"].add(h)
+                        ret = q["bid"]*(1-FEE)/(p["ask"]*(1+FEE))-1 if elapsed-h <= 25 else None
+                        records.append({"kind":"outcome","id":p["id"],"m":m,"at":end,
+                            "horizon_sec":h,"actual_sec":round(elapsed,1),"net":ret,
+                            "labels":p["labels"]})
+                if len(p["done"]) < 5:
+                    still.append(p)
+            self.pending[m] = still
+            # Compare adjacent 1-minute windows; avoid signals during warm-up/gaps.
+            recent = [x for x in prior if end-x["at"] < 60]+[q]
+            older = [x for x in prior if 60 <= end-x["at"] <= 120]
+            if len(recent)>=5 and len(older)>=5 and recent[-1]["at"]-recent[0]["at"]>=38:
+                def ratio(w):
+                    valid=[x for x in w if x["buy"] is not None]
+                    total=sum(x["cash"] for x in valid)
+                    return sum(x["buy"]*x["cash"] for x in valid)/total if total else None
+                new_buy, old_buy = ratio(recent), ratio(older)
+                now_cash = sum(x["cash"] for x in recent)/len(recent)
+                old_cash = sum(x["cash"] for x in older)/len(older)
+                volume_ratio = now_cash/old_cash if old_cash>0 else None
+                move = mid/recent[0]["mid"]-1
+                low = min(x["mid"] for x in recent+older)
+                near = mid/low-1 <= .025
+                labels = []
+                if new_buy is not None and old_buy is not None and now_cash>=100000 and sum(x["n"] for x in recent)>=10:
+                    if near and move>=-.003 and new_buy>=.5 and new_buy-old_buy>=.15:
+                        labels.append("buy_flow_reversal")
+                    if near and move>=-.003 and new_buy<=.35 and volume_ratio is not None and volume_ratio>=1.3:
+                        labels.append("sell_pressure_resilience_proxy")
+                    if near and 0<=move<=.02 and volume_ratio is not None and volume_ratio>=1.5 and new_buy>=.5:
+                        labels.append("early_volume_turn")
+                if move>=.03: labels.append("up3_short_window")
+                if move<=-.03: labels.append("down3_short_window")
+                # Matched-time neutral observations provide a comparison group.
+                if not labels and int(end//900)!=self.last.get((m,"control_bucket")):
+                    labels=["control"]
+                    self.last[(m,"control_bucket")]=int(end//900)
+                labels=[l for l in labels if end-self.last.get((m,l),-1e12)>=300]
+                if labels:
+                    for l in labels: self.last[(m,l)]=end
+                    key=uuid.uuid4().hex
+                    records.append({"kind":"observation","id":key,"m":m,"at":end,"labels":labels,
+                        "quote":q,"recent_buy":new_buy,"previous_buy":old_buy,"cash_ratio":volume_ratio,
+                        "move":move,"low_proxy":low,"context":recent+older})
+                    self.pending[m].append({"id":key,"at":end,"ask":q["ask"],"labels":labels,"done":set()})
+            hist.append(q)
+        # Expire inactive market tracking even when no more quotes arrive.
+        for m, ps in list(self.pending.items()):
+            expired=[p for p in ps if end-p["at"]>3630]
+            for p in expired:
+                for h in (60,300,900,1800,3600):
+                    if h not in p["done"]:
+                        records.append({"kind":"outcome","id":p["id"],"m":m,"at":end,
+                            "horizon_sec":h,"net":None,"labels":p["labels"]})
+            self.pending[m]=[p for p in ps if end-p["at"]<=3630]
+        return records
+
+def selftest():
+    a=fresh()
+    a.update(n=10,buy_krw=200000,sell_krw=800000,book_n=1,
+             bid=99.9,ask=100.1,bid_depth_krw=500000,ask_depth_krw=500000)
+    study=Study()
+    for i in range(12):
+        study.batch({"KRW-TEST":a},1000+i*10)
+    b=dict(a,buy_krw=800000,sell_krw=200000,bid=100.9,ask=101.1)
+    records=[]
+    for i in range(12,19): records+=study.batch({"KRW-TEST":b},1000+i*10)
+    assert any("buy_flow_reversal" in p.get("labels",[]) and p["kind"]=="observation" for p in records)
+    assert study.batch({"KRW-TEST":b},1190,False)==[]
+    print("Research self-test OK")
 
 async def run(seconds):
     codes = await asyncio.to_thread(markets)
@@ -100,6 +209,7 @@ async def run(seconds):
     deadline = time.monotonic() + seconds if seconds else float("inf")
     total = 0
     retry = 2
+    study = Study()
     while time.monotonic() < deadline:
         session = uuid.uuid4().hex
         rows = defaultdict(fresh)
@@ -130,7 +240,10 @@ async def run(seconds):
                         await asyncio.to_thread(store, {"version": "pc-pilot-v1", "session": session,
                             "start": start, "end": end, "complete": end-start >= STEP-.5,
                             "subscribed": len(codes), "rows": dict(rows)})
-                        print(f"Saved | active={len(rows)} | received={total}", flush=True)
+                        events = study.batch(rows,end,end-start>=STEP-.5 and end-start<=STEP+5)
+                        if events:
+                            await asyncio.to_thread(store, {"version":"pc-research-v2","at":end,"records":events}, "events")
+                        print(f"Saved | active={len(rows)} | received={total} | research={len(events)}", flush=True)
                         rows = defaultdict(fresh)
                         start = end
                         next_flush = time.monotonic() + STEP
@@ -154,8 +267,12 @@ async def run(seconds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--seconds", type=int, default=60, help="0 = continuous")
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     try:
-        asyncio.run(run(args.seconds))
+        if args.self_test:
+            selftest()
+        else:
+            asyncio.run(run(args.seconds))
     except KeyboardInterrupt:
         print("Stopped.")
