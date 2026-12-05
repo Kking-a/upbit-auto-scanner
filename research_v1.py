@@ -58,6 +58,45 @@ def profile(r,f,b,ctx,pre,lev,usable):
         and ctx["regime"] in ("상승","혼조") and r["m"] not in STABLE)
     return [p for p,ok in (("A_relaxed",a),("B_original_signal",base),("C_strict",strict)) if ok]
 
+# Experimental entry filters: label the SAME B_original_signal entry, never create
+# another trade or change production recommendations. Outcomes inherit these labels.
+def entry_risk_experiment(r,f,b,ctx,now):
+    m=r["m"]
+    market_reasons=[]
+    if ctx.get("regime") not in ("상승","혼조"):
+        market_reasons.append("market_down_or_unknown")
+    for major in ("KRW-BTC","KRW-ETH"):
+        t=ctx.get("trends",{}).get(major)
+        if not isinstance(t,(list,tuple)) or len(t)<3 or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in t[:3]):
+            market_reasons.append(major+":missing_trend")
+        elif t[0]<=-.005 or t[1]<=-.01 or t[2]<=-.025:
+            market_reasons.append(major+":downside_momentum")
+    quality_reasons=[]
+    age=now-b.get("at",0)
+    if not 0<=age<=45: quality_reasons.append("stale_quote")
+    if m in STABLE: quality_reasons.append("stablecoin_separate")
+    if b["spread"]>.002: quality_reasons.append("wide_spread")
+    if f.get("buy",0)<.60 or f.get("net",0)<=0 or f.get("partial",True):
+        quality_reasons.append("weak_or_partial_flow")
+    return {"version":"entry-risk-v1","market_pass":not market_reasons,
+        "quality_pass":not quality_reasons,"combined_pass":not (market_reasons or quality_reasons),
+        "market_reasons":market_reasons,"quality_reasons":quality_reasons,
+        "quote_age_seconds":age,"stable":m in STABLE}
+
+def test_entry_risk_experiment():
+    r={"m":"KRW-TEST"}
+    f={"buy":.7,"net":.4,"partial":False}
+    b={"at":100,"spread":.001}
+    ctx={"regime":"혼조","trends":{"KRW-BTC":[0,0,0],"KRW-ETH":[0,0,0]}}
+    assert entry_risk_experiment(r,f,b,ctx,101)["combined_pass"]
+    bad=dict(ctx,trends=dict(ctx["trends"],**{"KRW-BTC":[-.006,0,0]}))
+    assert not entry_risk_experiment(r,f,b,bad,101)["market_pass"]
+    assert not entry_risk_experiment(r,f,b,{"regime":"혼조"},101)["market_pass"]
+    assert not entry_risk_experiment(r,f,b,ctx,146)["quality_pass"]
+    assert not entry_risk_experiment({"m":"KRW-USDT"},f,b,ctx,101)["quality_pass"]
+    assert not entry_risk_experiment(r,dict(f,buy=.4),b,ctx,101)["quality_pass"]
+
+
 # Independent event study: no entry filter, no recommendation, no extra API requests.
 # Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
 SHOCK_HORIZONS={5:150,15:240,30:300,60:300}
@@ -145,10 +184,13 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
             if at-s["seen"].get(key,0)<3600: continue
             s["seen"][key]=at
             entry=b["ask"]; bid=b["bid"]; value=net(entry,bid)
-            s["active"][key+":"+str(round(at,3))]={"p":p,"m":m,"at":at,"entry":entry,
+            record_id=key+":"+str(round(at,3))
+            s["active"][record_id]={"p":p,"m":m,"at":at,"entry":entry,
                 "regime":ctx["regime"],"stable":m in STABLE,"max":value,"min":value,
                 "returns":{},"first":None,"second":None,"stop":None,"exit":None,"last":at,
                 "features":{"ratio":r["ratio"],"change":r["change"],"buy":f["buy"],"obv":r["obv"],"spread":b["spread"]}}
+            if p=="B_original_signal":
+                s["active"][record_id]["entry_risk_experiment"]=entry_risk_experiment(r,f,b,ctx,time.time())
     append("signals",records,time.time())
     shock_study(s,quotes,charts,observations,ctx,time.time(),usable)
 
