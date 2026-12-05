@@ -496,6 +496,25 @@ def scan():
         print('Research collection failed:',type(exc).__name__,str(exc)[:160])
     return compact_notification(ctx,compact,events)
 
+def pc_online():
+    """Fail open: never suppress reports if health cannot be verified."""
+    import json, requests
+    token=os.getenv("PC_STATUS_TOKEN","").strip()
+    if not token: return False
+    try:
+        r=requests.get("https://api.github.com/repos/Kking-a/upbit-pc-research/contents/pc_health.json",
+            headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github.raw+json"},
+            params={"ref":"main"},timeout=8,allow_redirects=False)
+        if r.status_code!=200: return False
+        d=r.json()
+        return d.get("version")==1 and type(d.get("at")) is int and 0<=time.time()-d["at"]<=720
+    except Exception:
+        return False
+
+def skip_idle_report(text, online):
+    # Preserve all candidate, market risk, position, error and command messages.
+    return online and text=="V20 간결 알림 (모의)\n\n신규 추천 종목 없음\n\n목표가 미검증 · 실제 주문 없음"
+
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'): raise SystemExit('텔레그램 환경변수 누락')
     NAMES.update({a['market']:a for a in v.api('market/all',is_details='true') if a['market'].startswith('KRW-')}); v.telegram=telegram
@@ -528,6 +547,10 @@ def main():
     v.telegram=command_sender
     try: old.commands()
     finally: v.telegram=telegram; old.report=old_report; old.analysis=old_analysis
-    telegram(scan())
+    report=scan()
+    if skip_idle_report(report,pc_online()):
+        print("PC healthy: redundant empty report skipped")
+    else:
+        telegram(report)
 
 if __name__=='__main__': main()
