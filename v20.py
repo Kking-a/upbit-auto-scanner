@@ -445,6 +445,7 @@ def missed_alerts(s):
     seen=set(); rows=[]
     ctx=market_context(v.utcnow())
     for item in reversed(recent):
+        if len(rows)>=5: break
         m=item["m"]
         if m in seen: continue
         seen.add(m)
@@ -458,7 +459,10 @@ def missed_alerts(s):
                 rows.append(prefix+" / 기존 모의 종료·목표 도달 또는 신호 만료"); continue
             if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
                 rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 가격 이탈·추격 금지"); continue
-            r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow())
+            r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow()); b=book(m)
+            if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
+            if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
+                rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 가격 이탈·추격 금지"); continue
             fresh,reason=assess(r,f,b,ctx) if r and not precheck(r) else (None,"조건 미달")
             if not fresh or not alert_evidence(z,entry_record(m,r,f,b,ctx,fresh,now),now):
                 rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 재검증 미통과"); continue
@@ -466,10 +470,6 @@ def missed_alerts(s):
             rows.append(prefix+" / 현재 조건 재충족 (모의 후보)\n"+compact_candidate(m,fresh,"재확인"))
         except Exception:
             rows.append(prefix+" / 최신 조회 실패·판단 보류")
-        finally:
-            pass
-        if len(rows)>=5: break
-    # Branches with continue still need bounded output and API work.
     return "최근 24시간 놓친 알림 재확인 (모의)\n\n"+"\n\n".join(rows[:5])+"\n과거 관측 결과이며 미래 수익 보장 없음 · 실제 주문 없음"
 
 def compact_notification(ctx,compact,events):
@@ -485,7 +485,12 @@ def compact_notification(ctx,compact,events):
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); q=paper5(z)
     archive_excluded(s,z,epoch)
-    ctx=market_context(now); events=update_paper5(z,epoch,ctx); events+=research_update(z,epoch,ctx)
+    # Prior open positions may have been announced before selective mode.
+    watched=set(z.setdefault('selective_watch',list(q['open'])))
+    ctx=market_context(now); events=update_paper5(z,epoch,ctx)
+    events=[e for e in events if any(e.startswith('모의 보유 V20-5% '+label(m)+' |') for m in watched)]
+    watched.intersection_update(q['open'])
+    events+=research_update(z,epoch,ctx)
     # Retire old independent entry engines but continue their existing positions.
     for group in (s,s.get('v18_relaxed',{})):
         if group.get('open'):
@@ -545,6 +550,7 @@ def scan():
                 note=compact_candidate(m,lev2,"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
+                watched.add(m)
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
                 first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
             opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
@@ -559,7 +565,7 @@ def scan():
     # Keep recent scan diagnostics for 30 days, and all detailed completed trade records.
     log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
     z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx
-    z['latest_compact']=compact; v.save(s)
+    z['latest_compact']=compact; z['selective_watch']=sorted(watched); v.save(s)
     # Preserve live paper state even if independent research fails.
     try:
         rs,quotes=research.start(v,charts,time.time(),ctx)
