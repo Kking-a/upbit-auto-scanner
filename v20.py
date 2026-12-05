@@ -626,7 +626,23 @@ def compact_notification(ctx,compact,events):
     return "V20 선별 알림 (모의)\n\n"+"\n\n".join(blocks)+"\n\n과거 통계이며 수익 보장 없음 · 실제 주문 없음"
 
 
-def scan():
+def publish_tracking(receipts, announced, path=None):
+    import json
+    from pathlib import Path
+    if not receipts:
+        return
+    path = Path(path or "research/v20-tracking.json")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    active = {r["id"]:r for r in rows if announced-r["at"]<86400}
+    for row in receipts:
+        active.setdefault(row["id"],dict(row,at=announced))
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(list(active.values()),allow_nan=False),encoding="utf-8")
+    os.replace(tmp,path)
+
+
+def scan(tracking_receipts=None):
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); q=paper5(z)
     archive_excluded(s,z,epoch)
     archive_market_only(s,z,epoch)
@@ -708,6 +724,9 @@ def scan():
                 note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
+                if tracking_receipts is not None:
+                    tracking_receipts.append(dict(id=pair_id,m=m,levels={
+                        k:lev2[k] for k in ("entry","t1","t2","stop")}))
                 priority_markets.add(m)
                 watched.add(m)
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
@@ -812,8 +831,11 @@ def main():
     v.telegram=command_sender
     try: old.commands()
     finally: v.telegram=telegram; old.report=old_report; old.analysis=old_analysis; old.missed_alerts=old_missed
-    report=scan()
-    if report: telegram(report)
+    receipts=[]
+    report=scan(receipts)
+    if report:
+        telegram(report)
+        publish_tracking(receipts,time.time())
     else: print("No selective push; research continues")
     # Once daily at/after 09:00 KST; no empty automatic summary.
     s=v.load_state(); z=s.get("v20",{})
