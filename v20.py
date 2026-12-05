@@ -404,17 +404,82 @@ def compact_events(events):
     return result
 
 
+def strong_setup(a):
+    """Fixed, conservative research gate; not a calibrated probability."""
+    try:
+        f=a["flow"]; r=a["chart"]
+        return (not f["partial"] and f["n"]>=15 and f["buy"]>=.65 and f["net"]>=.20
+                and r["ratio"]>=1.5 and r["obv"]>0 and r["rising"]
+                and -.003<=r["change"]<=.02 and 0<=a["spread"]<=.003)
+    except (KeyError,TypeError,ValueError):
+        return False
+
+def alert_evidence(z,a,now):
+    if not strong_setup(a): return None
+    cohort=[t for t in z.get("analysis_log",{}).get("trades",[])
+            if t.get("exit_policy")=="confirmed_v2" and t.get("strategy")=="simple5"
+            and t.get("market") not in EXCLUDED_MARKETS
+            and t.get("market_regime")==a.get("market_regime")
+            and isinstance(t.get("exited_at"),(int,float)) and 0<=now-t["exited_at"]<=30*86400
+            and isinstance(t.get("net_return"),(int,float)) and math.isfinite(t["net_return"])
+            and strong_setup(t)]
+    n=len(cohort)
+    if n<30: return None
+    wins=sum(t["net_return"]>0 for t in cohort)
+    p=wins/n; avg=st.mean(t["net_return"] for t in cohort)
+    hit=sum(bool(t.get("first_exit")) for t in cohort)/n
+    k=1.96
+    lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
+    if p<.60 or lower<.50 or avg<=0 or hit<.50: return None
+    return dict(n=n,wins=wins,avg=avg,first_rate=hit)
+
+def alert_history(z,now):
+    return [x for x in z.get("selective_alerts",[]) if 0<=now-x["at"]<=86400
+            and x["m"] not in EXCLUDED_MARKETS]
+
+def missed_alerts(s):
+    z=s.get("v20",{}); now=time.time()
+    recent=alert_history(z,now)
+    if not recent:
+        return "최근 24시간 놓친 알림: 검증 기준을 통과한 신호 없음. 연구 및 모의매매는 계속 진행 중."
+    seen=set(); rows=[]
+    ctx=market_context(v.utcnow())
+    for item in reversed(recent):
+        m=item["m"]
+        if m in seen: continue
+        seen.add(m)
+        lev=item["levels"]; p=paper5(z)["open"].get(m)
+        prefix=label(m)+" | 최초 "+v.pd.Timestamp(item["at"],unit="s",tz="UTC").tz_convert("Asia/Seoul").strftime("%m/%d %H:%M")
+        try:
+            if m not in NAMES or v.warning(NAMES[m]):
+                rows.append(prefix+" / 신규 진입 제외"); continue
+            b=book(m)
+            if not p or p.get("time")!=item["at"] or p.get("first") or p.get("trail"):
+                rows.append(prefix+" / 기존 모의 종료·목표 도달 또는 신호 만료"); continue
+            if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
+                rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 가격 이탈·추격 금지"); continue
+            r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow())
+            fresh,reason=assess(r,f,b,ctx) if r and not precheck(r) else (None,"조건 미달")
+            if not fresh or not alert_evidence(z,entry_record(m,r,f,b,ctx,fresh,now),now):
+                rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 재검증 미통과"); continue
+            fresh["upper"]=min(fresh["upper"],lev["ceiling"])
+            rows.append(prefix+" / 현재 조건 재충족 (모의 후보)\n"+compact_candidate(m,fresh,"재확인"))
+        except Exception:
+            rows.append(prefix+" / 최신 조회 실패·판단 보류")
+        finally:
+            pass
+        if len(rows)>=5: break
+    # Branches with continue still need bounded output and API work.
+    return "최근 24시간 놓친 알림 재확인 (모의)\n\n"+"\n\n".join(rows[:5])+"\n과거 관측 결과이며 미래 수익 보장 없음 · 실제 주문 없음"
+
 def compact_notification(ctx,compact,events):
-    # Show every new simulated entry; at most three other candidates.
-    new=[x['text'] for x in compact if x['new']]
-    other=[x['text'] for x in compact if not x['new']]
-    blocks=new+other[:3]
-    if not blocks:
-        status='주의 · 신규 진입 보류' if ctx['regime'] in ('급락','데이터 부족') else '신규 추천 종목 없음'
-        blocks=[status]
-    alerts=compact_events(events)
-    if alerts: blocks.append('보유 종목 알림\n'+'\n'.join(alerts))
-    return 'V20 간결 알림 (모의)\n\n'+'\n\n'.join(blocks)+'\n\n목표가 미검증 · 실제 주문 없음'
+    blocks=[x['text'] for x in compact if x['new']]
+    # No ordinary hold, routine risk commentary, no-candidate or research pushes.
+    alerts=compact_events([e for e in events if not e.startswith("실험 모의 ")
+        and any(k in e for k in ("청산","종료","손절","모의익절","2차 도달","조회 실패"))])
+    if alerts: blocks.append("모의 보유 변동\n"+"\n".join(alerts))
+    if not blocks: return ""
+    return "V20 선별 알림 (모의)\n\n"+"\n\n".join(blocks)+"\n\n과거 통계이며 수익 보장 없음 · 실제 주문 없음"
 
 
 def scan():
@@ -440,7 +505,8 @@ def scan():
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
-    messages=[]; compact=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
+    messages=[]; compact=[]; notify_entries=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
+    z["selective_alerts"]=alert_history(z,epoch)
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
     for r in selected:
         if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; continue
@@ -470,6 +536,15 @@ def scan():
             pair_id=m+':'+str(ts)
             pos=q['open'][m]
             pos.update(exit_policy='confirmed_v2',pair_id=pair_id)
+            evidence=alert_evidence(z,pos["audit"],ts)
+            if evidence:
+                # Freeze the original maximum acceptable ask for replay; do not chase.
+                k=(1-FEE5)/(1+FEE5)
+                ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
+                z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence))
+                note=compact_candidate(m,lev2,"통계 기준 통과 · 모의진입")
+                note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
+                notify_entries.append(dict(new=True,text=note))
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
                 first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
             opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
@@ -494,7 +569,7 @@ def scan():
         print('Research active:',len(rs['active']))
     except Exception as exc:
         print('Research collection failed:',type(exc).__name__,str(exc)[:160])
-    return compact_notification(ctx,compact,events)
+    return compact_notification(ctx,notify_entries,events)
 
 def pc_online():
     """Fail open: never suppress reports if health cannot be verified."""
@@ -518,7 +593,8 @@ def skip_idle_report(text, online):
 def main():
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_CHAT_ID'): raise SystemExit('텔레그램 환경변수 누락')
     NAMES.update({a['market']:a for a in v.api('market/all',is_details='true') if a['market'].startswith('KRW-')}); v.telegram=telegram
-    old_report=old.report; old_analysis=old.analysis
+    old_report=old.report; old_analysis=old.analysis; old_missed=old.missed_alerts
+    old.missed_alerts=missed_alerts
     old.report=lambda s: old_report(s)+'\n'+summary(s.get('v20',{}))+'\n상세 분석 기록 '+str(len(s.get('v20',{}).get('analysis_log',{}).get('trades',[])))+'건'
     def analysis(symbol,cost=None):
         if symbol.upper() in EXCLUDED_NAMES: return '사용자 지정 제외 종목: 분석 및 추천 제외'
@@ -546,11 +622,15 @@ def main():
         telegram(text)
     v.telegram=command_sender
     try: old.commands()
-    finally: v.telegram=telegram; old.report=old_report; old.analysis=old_analysis
+    finally: v.telegram=telegram; old.report=old_report; old.analysis=old_analysis; old.missed_alerts=old_missed
     report=scan()
-    if skip_idle_report(report,pc_online()):
-        print("PC healthy: redundant empty report skipped")
-    else:
-        telegram(report)
+    if report: telegram(report)
+    else: print("No selective push; research continues")
+    # Once daily at/after 09:00 KST; no empty automatic summary.
+    s=v.load_state(); z=s.get("v20",{})
+    local=v.utcnow().tz_convert("Asia/Seoul"); day=local.strftime("%Y-%m-%d")
+    if local.hour>=9 and z.get("missed_digest_day")!=day:
+        if alert_history(z,time.time()): telegram(missed_alerts(s))
+        z["missed_digest_day"]=day; v.save(s)
 
 if __name__=='__main__': main()
