@@ -460,9 +460,10 @@ def interest_history(z,now):
 def interest_note(m,levels,lev,upgrade=False):
     title="관심 후보 · 조건 강화 (검증 부족)" if upgrade else "관심 후보 · 초기 매집 추정 (검증 부족)"
     if lev:
-        return compact_candidate(m,lev,title)+"\n목표가는 가상 기준 · 수익 확률 미검증"
+        return (compact_candidate(m,lev,title).replace("추천 매수가:","관찰 가격대:")
+                +"\n관찰 유효 1시간 · 목표가 가상 기준 · 수익 확률 미검증 · 매수 추천 아님")
     return (label(m)+" | "+title+"\n관찰가 "+fmt(levels["entry"])+"원 / "+fmt(levels["ceiling"])+"원 초과 추격 금지"
-            +"\n매수 조건 미충족 · 진입 대기")
+            +"\n관찰 유효 1시간 · 매수 조건 미충족 · 진입 대기")
 
 def select_interest(z,candidates,priority,now):
     """Bound noisy observation pushes, not research collection or priority alerts."""
@@ -503,7 +504,7 @@ def missed_alerts(s):
         return "최근 24시간 놓친 알림: 우선·관심 후보 없음. 연구 및 모의매매는 계속 진행 중."
     seen=set(); rows=[]
     ctx=market_context(v.utcnow())
-    for item in reversed(recent):
+    for item in sorted(recent,key=lambda x:(x.get("stage",3)==3,x["at"]),reverse=True):
         if len(rows)>=5: break
         m=item["m"]
         if m in seen: continue
@@ -544,7 +545,7 @@ def missed_alerts(s):
             rows.append(prefix+" / 현재 조건 재충족 (모의 후보)\n"+compact_candidate(m,fresh,"재확인"))
         except Exception:
             rows.append(prefix+" / 최신 조회 실패·판단 보류")
-    return "최근 24시간 놓친 알림 재확인 (모의)\n\n"+"\n\n".join(rows[:5])+"\n과거 관측 결과이며 미래 수익 보장 없음 · 실제 주문 없음"
+    return "최근 24시간 놓친 알림 재확인 (모의, 우선 후보부터 최대 5종목)\n\n"+"\n\n".join(rows[:5])+"\n과거 관측 결과이며 미래 수익 보장 없음 · 실제 주문 없음"
 
 def compact_notification(ctx,compact,events):
     blocks=[x['text'] for x in compact if x['new']]
