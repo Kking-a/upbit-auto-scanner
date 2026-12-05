@@ -109,6 +109,7 @@ class Study:
         self.hist = defaultdict(lambda: deque(maxlen=40))
         self.pending = defaultdict(list)
         self.last = {}
+        self.ready = {}
     def batch(self, rows, end, complete=True):
         records = []
         if not complete:
@@ -169,12 +170,42 @@ class Study:
                     labels=["control"]
                     self.last[(m,"control_bucket")]=int(end//900)
                 labels=[l for l in labels if end-self.last.get((m,l),-1e12)>=300]
+                # Independent, prospective entry-condition episodes. Ordinary research
+                # sampling remains unchanged; re-arm after two nonqualifying windows.
+                spread=q["spread"]
+                quality=(new_buy is not None and new_buy>=.65 and now_cash>=100000
+                         and sum(x["n"] for x in recent)>=15 and spread<=.003
+                         and volume_ratio is not None and volume_ratio>=1.5)
+                early_ready=bool(quality and near and -.003<=move<=.02
+                                 and old_buy is not None and new_buy-old_buy>=.15)
+                long_prior=[x for x in prior if 120<=end-x["at"]<=330]
+                high=max(x["mid"] for x in recent+older)
+                base=long_prior[0]["mid"] if long_prior else mid
+                recent_low=min(x["mid"] for x in recent)
+                stop=recent_low*.995
+                risk=1-stop*(1-FEE)/(q["ask"]*(1+FEE))
+                breakout_ready=bool(quality and long_prior and .03<=mid/base-1<=.15
+                    and -.003<=move<=.025 and mid>=high*.99 and mid>recent_low
+                    and volume_ratio>=2 and new_buy>=.70 and 0<risk<=.025)
+                entry_episodes=[]
+                for name,ready in (("early_entry_ready",early_ready),("breakout_continuation",breakout_ready)):
+                    state=self.ready.setdefault((m,name),{"armed":True,"miss":0,"last":-1e12})
+                    if not ready:
+                        state["miss"]+=1
+                        if state["miss"]>=2: state["armed"]=True
+                        continue
+                    state["miss"]=0
+                    if state["armed"] and end-state["last"]>=60:
+                        labels.append(name); entry_episodes.append(name)
+                        state.update(armed=False,last=end)
+                labels=list(dict.fromkeys(labels))
                 if labels:
                     for l in labels: self.last[(m,l)]=end
                     key=uuid.uuid4().hex
                     records.append({"kind":"observation","id":key,"m":m,"at":end,"labels":labels,
                         "quote":q,"recent_buy":new_buy,"previous_buy":old_buy,"cash_ratio":volume_ratio,
-                        "move":move,"low_proxy":low,"context":recent+older})
+                        "move":move,"low_proxy":low,"context":recent+older,
+                        "entry_episodes":entry_episodes,"recent_support":recent_low,"breakout_move":mid/base-1})
                     self.pending[m].append({"id":key,"at":end,"ask":q["ask"],"labels":labels,"done":set()})
             hist.append(q)
         # Expire inactive market tracking even when no more quotes arrive.
