@@ -17,6 +17,7 @@ from websockets.asyncio.client import connect
 WS = "wss://api.upbit.com/websocket/v1"
 MARKETS = "https://api.upbit.com/v1/market/all"
 EXCLUDED = {"KRW-BTT", "KRW-THETA", "KRW-SNT"}
+MARKET_ONLY = {"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 LIMIT = 2_000_000_000
 EVENT_LIMIT = 1_000_000_000
 SUMMARY_DAYS = 7
@@ -113,6 +114,7 @@ class Study:
         if not complete:
             return records
         for m, a in rows.items():
+            if m in MARKET_ONLY: continue  # Raw summary still retains these markets.
             if not (positive(a.get("bid")) and positive(a.get("ask")) and a["book_n"]):
                 continue
             mid = (a["bid"]+a["ask"])/2
@@ -198,6 +200,9 @@ def selftest():
     for i in range(12,19): records+=study.batch({"KRW-TEST":b},1000+i*10)
     assert any("buy_flow_reversal" in p.get("labels",[]) and p["kind"]=="observation" for p in records)
     assert study.batch({"KRW-TEST":b},1190,False)==[]
+    stable=Study()
+    assert all(not stable.batch({"KRW-RLUSD":a},2000+i*10) for i in range(30))
+    assert not stable.pending
     print("Research self-test OK")
 
 async def run(seconds):
