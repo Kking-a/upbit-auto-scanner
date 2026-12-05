@@ -22,6 +22,17 @@ LABELS={
     "down3_short_window":"단기 급락",
 }
 CHUNK=8*1024*1024
+MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
+EXCLUDED={"KRW-BTT","KRW-THETA","KRW-SNT"} | MARKET_ONLY
+EARLY_LABELS={"buy_flow_reversal","early_volume_turn"}
+MAX_AGE=30
+COOLDOWN=6*3600
+HOURLY_CAP=4
+ALERT_STATE=ROOT.parent/"pc-interest-alerts-v1.json"
+
+def finite(x):
+    return isinstance(x,(int,float)) and math.isfinite(x)
+
 MARKET_URL="https://api.upbit.com/v1/market/all"
 
 def load_names():
@@ -70,40 +81,79 @@ def read_members(path,offset):
     return rows,offset
 
 def select(records,now):
+    """Research-only early observations, never raw shock or sell signals."""
     selected=[]
     for r in records:
-        if r.get("kind")!="observation" or not 0<=now-r.get("at",0)<=90:
-            continue
-        labels=[x for x in r.get("labels",[]) if x in LABELS]
-        if not labels:
-            continue
-        q=r.get("quote",{})
-        spread=q.get("spread")
-        if not isinstance(spread,(int,float)) or not math.isfinite(spread) or not 0<=spread<=.012:
-            continue
-        shock=any(x in labels for x in ("up3_short_window","down3_short_window"))
-        if not shock:
-            # For experimental early alerts, require two corroborating indicators.
-            if len(labels)<2 or spread>.008:
+        try:
+            m=r["m"]; at=r["at"]; q=r["quote"]
+            if r["kind"]!="observation" or m in EXCLUDED or not 0<=now-at<=MAX_AGE:
                 continue
-        selected.append((shock,r,labels))
-    return sorted(selected,key=lambda x:(x[0],abs(x[1].get("move",0))),reverse=True)
+            labels=set(r.get("labels",[]))
+            if labels & {"up3_short_window","down3_short_window","sell_pressure_resilience_proxy"}:
+                continue
+            if not labels & EARLY_LABELS: continue
+            ask,bid,spread=q["ask"],q["bid"],q["spread"]
+            buy,old,ratio,move,low=(r.get(k) for k in ("recent_buy","previous_buy","cash_ratio","move","low_proxy"))
+            if not all(finite(x) for x in (ask,bid,spread,buy,move,low)): continue
+            if not (0<low<=ask and 0<bid<=ask and 0<=spread<=.004 and .55<=buy<=1 and -.003<=move<=.02 and ask/low<=1.025):
+                continue
+            if not 0<=now-q["at"]<=MAX_AGE: continue
+            reversal=finite(old) and 0<=old<=1 and buy-old>=.15
+            volume=finite(ratio) and ratio>=1.5
+            if not (reversal or volume): continue
+            # Stronger is corroboration only, not a validated buy signal.
+            stage=2 if reversal and volume and buy>=.65 and spread<=.003 else 1
+            score=buy+(.2 if reversal else 0)+(.2 if volume else 0)
+            ceiling=min(ask*1.005,low*1.025)
+            selected.append(dict(m=m,at=at,ask=ask,ceiling=ceiling,buy=buy,move=move,
+                stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS]))
+        except (KeyError,TypeError,ValueError,ArithmeticError): continue
+    return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
+
+def eligible(selected,history,now):
+    recent=[x for x in history if 0<=now-x["at"]<=COOLDOWN]
+    latest={}
+    for x in recent: latest[x["m"]]=x
+    remaining=max(0,HOURLY_CAP-sum(now-x["at"]<3600 for x in recent))
+    result=[]
+    for a in selected:
+        if len(result)>=min(2,remaining): break
+        if not 0<=now-a["at"]<=MAX_AGE: continue
+        prev=latest.get(a["m"])
+        upgrade=bool(prev and prev["stage"]==1 and a["stage"]==2
+            and now-prev["at"]<=3600 and a["ask"]<=prev["ceiling"])
+        if prev and not upgrade: continue
+        item=dict(a,upgrade=upgrade)
+        result.append(item)
+        latest[a["m"]]=item
+    return result
 
 def message(selected,names=None):
     names=names or {}
-    lines=["[PC 실시간 연구 신호] 실제 주문 없음"]
-    for _,r,labels in selected[:5]:
-        q=r["quote"]
-        line=coin_label(r["m"],names)+" | "+"/".join(LABELS[x] for x in labels)
-        line+="\n관측 매도호가 "+format(q["ask"],".10g")+"원"
-        line+=" / 단기 변화 "+format(r["move"],"+.2%")
-        if r.get("recent_buy") is not None:
-            line+=" / 매수체결 "+format(r["recent_buy"],".1%")
-        lines.append(line)
-    if len(selected)>5:
-        lines.append("그 외 "+str(len(selected)-5)+"건은 PC 기록에 보관")
-    lines.append("연구용 추정 신호 · 매수 추천 아님")
+    lines=["[PC 실시간 관심 후보] 검증 부족"]
+    for a in selected:
+        title="수급 조건 강화" if a["upgrade"] else "초기 매집 추정"
+        lines.append(coin_label(a["m"],names)+" | "+title
+            +"\n관찰가 "+format(a["ask"],".10g")+"원"
+            +" / 추격 금지 상한 "+format(a["ceiling"],".10g")+"원"
+            +"\n매수체결 "+format(a["buy"],".1%")+" / 단기 변화 "+format(a["move"],"+.2%"))
+    lines.append("실시간 관측 · 수익 확률·목표가 미검증 · 매수 추천 아님 · 실제 주문 없음")
     return "\n\n".join(lines)
+
+def load_alert_history():
+    try:
+        data=json.loads(ALERT_STATE.read_text(encoding="utf-8"))
+        return [x for x in data if isinstance(x,dict) and all(k in x for k in ("m","at","stage","ceiling")) and finite(x["at"])]
+    except (OSError,ValueError,TypeError): return []
+
+def save_alert_history(history):
+    try:
+        ALERT_STATE.parent.mkdir(parents=True,exist_ok=True)
+        tmp=ALERT_STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(history,separators=(",",":")),encoding="utf-8")
+        os.replace(tmp,ALERT_STATE)
+    except OSError:
+        print("Alert history save failed",flush=True)
 
 def send(token,chat,text):
     try:
@@ -122,7 +172,7 @@ def run():
     chat=(keyring.get_password(SERVICE,"telegram_chat_id") or "").strip()
     if not token or not chat:
         raise SystemExit("Telegram credentials missing")
-    if not send(token,chat,"PC 연구 수집 정상 | 미검증 연구 신호는 기록만 저장 | 실제 주문 없음"):
+    if not send(token,chat,"PC 실시간 관심 후보 알림 시작 | 미검증 신호 선별 | 실제 주문 없음"):
         raise SystemExit("Telegram startup test failed")
     started=time.time()
     health=ROOT.parent/"notifier-health.txt"
@@ -131,7 +181,8 @@ def run():
     names=load_names()
     names_checked=time.monotonic()
     offsets={}
-    last={}
+    history=load_alert_history()
+    pending=[]
     print("PC notifier running. Waiting for new research signals.",flush=True)
     while True:
         now=time.time()
@@ -154,18 +205,20 @@ def run():
                     records.extend(r for r in row.get("records",[]) if r.get("at",0)>=started)
             except OSError:
                 continue
-        hits=[]
-        for shock,r,labels in select(records,now):
-            m=r["m"]
-            group="shock" if shock else "early"
-            if now-last.get((m,group),0)>=300:
-                hits.append((shock,r,labels))
-                last[(m,group)]=now
+        now=time.time()
+        history=[x for x in history if 0<=now-x["at"]<=COOLDOWN]
+        pending=[x for x in pending if 0<=now-x["at"]<=MAX_AGE]+select(records,now)
+        pending.sort(key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
+        hits=eligible(pending,history,now)
         if hits:
-            # Raw experimental observations remain in the collector files. No push
-            # until a separately validated target/stop model is available.
-            print("Research signals recorded without push:",len(hits),flush=True)
-        last={k:v for k,v in last.items() if now-v<3600}
+            health_ok=send(token,chat,message(hits,names))
+            if health_ok:
+                history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"]) for x in hits)
+                save_alert_history(history)
+                sent={x["m"] for x in hits}
+                pending=[x for x in pending if x["m"] not in sent]
+        # Unsent observations expire instead of being delivered late.
+        pending=pending[:100]
         offsets={p:v for p,v in offsets.items() if p.exists() and
                  (p.name=="events-"+today+".jsonl.gz" or now-p.stat().st_mtime<120)}
         if time.monotonic()-health_written>=15:
@@ -183,8 +236,8 @@ def selftest():
     import gzip
     import tempfile
     row={"records":[{"kind":"observation","m":"KRW-TEST","at":100,
-         "labels":["buy_flow_reversal","early_volume_turn"],"quote":{"ask":100,"spread":.002},
-         "move":.01,"recent_buy":.65}]}
+         "labels":["buy_flow_reversal","early_volume_turn"],"quote":{"ask":100,"bid":99.8,"spread":.002,"at":100},
+         "move":.01,"recent_buy":.65,"previous_buy":.40,"cash_ratio":2,"low_proxy":99}]}
     payload=gzip.compress((json.dumps(row)+"\n").encode())
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"test.gz"
@@ -194,11 +247,22 @@ def selftest():
         with p.open("ab") as f: f.write(payload[8:])
         rows,pos=read_members(p,pos)
         assert len(rows)==1 and pos==2*len(payload)
-    hits=select(row["records"],101)
-    assert len(hits)==1 and "TEST" in message(hits)
+    hits=eligible(select(row["records"],101),[],101)
+    assert len(hits)==1 and hits[0]["stage"]==2 and "TEST" in message(hits)
     assert "테스트코인(TEST)" in message(hits,{"KRW-TEST":"테스트코인"})
     assert coin_label("KRW-UNKNOWN",{})=="UNKNOWN"
     assert not select(row["records"],200)
+    base=row["records"][0]
+    assert not select([dict(base,m="KRW-RLUSD")],101)
+    assert not select([dict(base,labels=["up3_short_window","early_volume_turn"])],101)
+    assert not select([dict(base,recent_buy=.45)],101)
+    assert not select([dict(base,move=.04)],101)
+    assert not select([dict(base,quote=dict(base["quote"],at=60))],101)
+    prior=dict(m="KRW-TEST",at=90,stage=1,ceiling=101)
+    assert eligible(select([base],101),[prior],101)[0]["upgrade"]
+    assert not eligible(select([base],101),[dict(prior,stage=2)],101)
+    assert not eligible(select([base],101),[dict(prior,ceiling=99)],101)
+    assert not eligible(select([base],101),[dict(prior,m="KRW-X"+str(i)) for i in range(4)],101)
     print("Notifier self-test OK")
 
 if __name__=="__main__":
