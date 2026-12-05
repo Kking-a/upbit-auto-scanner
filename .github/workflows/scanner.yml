@@ -52,7 +52,30 @@ jobs:
           assert not evidence([outcome(i,i<5) for i in range(40)])
           assert evidence([outcome(i,i<35) for i in range(40)])["n"]==40
           assert "없음" in v20.missed_alerts({})
-          print("PC fallback and selective notification checks passed")
+          # Interest alerts must never bypass risk filters or flood the chat.
+          chart=dict(m="KRW-TEST",cash=20_000_000,ratio=1.5,change=.005,rising=True,obv=.2,px=1000,vwap=1000,support=980)
+          flow=dict(n=25,partial=False,span=100,buy=.60,net=.20)
+          quote=dict(ask=1000,bid=999,spread=.001)
+          ctx=dict(regime="혼조")
+          lev=v20.interest_setup(chart,flow,quote,ctx)
+          assert lev and lev["entry"]==1000
+          assert not v20.interest_setup(chart,dict(flow,buy=.45),quote,ctx)
+          assert not v20.interest_setup(chart,flow,dict(quote,ask=1030),ctx)
+          assert not v20.interest_setup(chart,flow,quote,dict(regime="급락"))
+          assert not v20.interest_setup(dict(chart,m="KRW-BTT"),flow,quote,ctx)
+          def candidate(m,at,stage=1,entry=1000):
+              return dict(m=m,at=at,stage=stage,score=1,levels=dict(lev,entry=entry),lev=None)
+          z={}; now=100000
+          assert len(v20.select_interest(z,[candidate("KRW-TEST",now)],set(),now))==1
+          assert not v20.select_interest(z,[candidate("KRW-TEST",now+300)],set(),now+300)
+          assert len(v20.select_interest(z,[candidate("KRW-TEST",now+600,2)],set(),now+600))==1
+          assert not v20.select_interest(z,[candidate("KRW-TEST",now+900,2)],set(),now+900)
+          assert not v20.select_interest(z,[candidate("KRW-A",now+900)],{"KRW-A"},now+900)
+          assert len(v20.select_interest(z,[candidate("KRW-A",now+900),candidate("KRW-B",now+900),candidate("KRW-C",now+900)],set(),now+900))==2
+          assert not v20.select_interest(z,[candidate("KRW-C",now+1200)],set(),now+1200)
+          assert len(v20.interest_history(z,now+1200))==4
+          assert not v20.interest_history(z,now+90000)
+          print("PC fallback, selective and interest notification checks passed")
           PY
 
       - name: Verify independent entry risk labels
