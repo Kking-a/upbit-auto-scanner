@@ -115,9 +115,17 @@ def publish(s):
             raise RuntimeError("Upload HTTP "+str(r.status_code))
     print("Private sync OK | aggregate bytes="+str(len(payload)),flush=True)
 
+def write_status(value):
+    ROOT.mkdir(parents=True,exist_ok=True)
+    p=ROOT/"sync-status.txt"
+    t=p.with_suffix(".tmp")
+    t.write_text(datetime.now(timezone.utc).isoformat()+" "+value,encoding="utf-8")
+    os.replace(t,p)
+
 def once():
     s=json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else fresh()
     publish(refresh(s))
+    write_status("OK")
 
 def selftest():
     s=fresh()
@@ -142,6 +150,10 @@ if __name__=="__main__":
             except Exception as e:
                 # Do not print network exception URLs, headers, or credentials.
                 print("Private sync failed | "+(str(e) if type(e) is RuntimeError else type(e).__name__),flush=True)
+                try:
+                    write_status("FAIL "+type(e).__name__)
+                except OSError:
+                    pass
                 if not a.loop:
                     raise SystemExit(1) from None
             if not a.loop: break
