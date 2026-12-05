@@ -26,7 +26,19 @@ jobs:
         run: pip install requests numpy pandas
 
       - name: Validate scanner syntax
-        run: python -m py_compile v20.py research_v1.py
+        run: python -m py_compile v20.py research_v1.py pc_live_notify.py pc_live_sync.py
+
+      - name: Verify safe PC report fallback
+        run: |
+          python - <<'PY'
+          import v20
+          idle="V20 간결 알림 (모의)\n\n신규 추천 종목 없음\n\n목표가 미검증 · 실제 주문 없음"
+          assert v20.skip_idle_report(idle,True)
+          assert not v20.skip_idle_report(idle,False)
+          assert not v20.skip_idle_report(idle+"\n손절",True)
+          assert not v20.pc_online()
+          print("PC report fallback checks passed")
+          PY
 
       - name: Verify independent entry risk labels
         run: python -c 'import research_v1 as r; r.test_entry_risk_experiment()'
@@ -126,6 +138,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PC_STATUS_TOKEN: ${{ secrets.PC_STATUS_TOKEN }}
         run: python v20.py
 
       - name: Save paper trading records
