@@ -37,7 +37,22 @@ jobs:
           assert not v20.skip_idle_report(idle,False)
           assert not v20.skip_idle_report(idle+"\n손절",True)
           assert not v20.pc_online()
-          print("PC report fallback checks passed")
+          assert not v20.compact_notification({},[],[])
+          assert not v20.compact_notification({},[{"new":False,"text":"weak"}],[])
+          assert "손절" in v20.compact_notification({},[],["모의 보유 V20-5% TEST | 손절 기준 도달"])
+          a=dict(flow=dict(partial=False,n=25,buy=.75,net=.5),
+                 chart=dict(ratio=2,obv=.4,rising=True,change=.01),spread=.002,market_regime="혼조")
+          assert v20.strong_setup(a)
+          def outcome(i,good):
+              return dict(a,exit_policy="confirmed_v2",strategy="simple5",market="KRW-TEST",
+                          exited_at=1000-i,net_return=.03 if good else -.02,first_exit=good)
+          def evidence(rows):
+              return v20.alert_evidence({"analysis_log":{"trades":rows}},a,1000)
+          assert not evidence([outcome(i,True) for i in range(29)])
+          assert not evidence([outcome(i,i<5) for i in range(40)])
+          assert evidence([outcome(i,i<35) for i in range(40)])["n"]==40
+          assert "없음" in v20.missed_alerts({})
+          print("PC fallback and selective notification checks passed")
           PY
 
       - name: Verify independent entry risk labels
