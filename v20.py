@@ -12,10 +12,38 @@ TRAIL5=.02
 CAP5=5
 AUDIT_VERSION="simple5-log-v1"
 EXCLUDED_MARKETS=research.EXCLUDED_MARKETS
+MARKET_ONLY=frozenset(research.STABLE)
+NON_TRADE_MARKETS=EXCLUDED_MARKETS | MARKET_ONLY
 EXCLUDED_NAMES={"비트토렌트","쎄타토큰","스테이터스네트워크토큰","BTT","THETA","SNT","KRW-BTT","KRW-THETA","KRW-SNT"}
 
 def excluded_text(text):
     return any(name in str(text) for name in ("비트토렌트","쎄타토큰","스테이터스네트워크토큰")) or bool(re.search(r"(?<![A-Z0-9])(?:KRW-)?(?:BTT|THETA|SNT)(?![A-Z0-9])",str(text),re.I))
+
+def market_only_text(text):
+    for m in MARKET_ONLY:
+        if re.search(r"(?<![A-Z0-9])(?:KRW-)?"+re.escape(m[4:])+r"(?![A-Z0-9])",str(text),re.I):
+            return True
+        name=NAMES.get(m,{}).get("korean_name")
+        if name and name in str(text): return True
+    return False
+
+def archive_market_only(s,z,now):
+    # Archive without inventing a fill or deleting historical results.
+    for group in (s,s.get("v18_relaxed",{}),paper5(z),research_state(z)):
+        for m,p in list(group.get("open",{}).items()):
+            if m in MARKET_ONLY:
+                group.setdefault("market_only_archive",[]).append(dict(market=m,position=p,archived_at=now,reason="stablecoin market context only; no simulated exit"))
+                del group["open"][m]
+        for m in MARKET_ONLY:
+            group.get("watch",{}).pop(m,None)
+    q=paper5(z)
+    for key,p in list(q.get("exit_control_open",{}).items()):
+        if p["market"] in MARKET_ONLY:
+            q.setdefault("market_only_control_archive",{})[key]=dict(p,archived_at=now)
+            del q["exit_control_open"][key]
+    z["selective_watch"]=[m for m in z.get("selective_watch",list(q["open"])) if m not in MARKET_ONLY]
+    for k in ("latest","latest_compact"):
+        if k in z: z[k]=[x for x in z[k] if not market_only_text(x.get("text","") if isinstance(x,dict) else x)]
 
 def archive_excluded(s,z,now):
     for group in (s,s.get("v18_relaxed",{}),paper5(z),research_state(z)):
@@ -259,7 +287,7 @@ def update_paper5(z, now, ctx=None):
             detail=record_lookup_failure(z,m,stage,exc,now)
             # Keep every failure in the audit log; throttle repeated Telegram warnings.
             record=z['lookup_errors'][m]
-            if now-record.get('last_alert_at',0)>=1800:
+            if record['consecutive']>=3 and now-record.get('last_alert_at',0)>=4*3600:
                 lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패({detail}) / 판단 보류')
                 record['last_alert_at']=now
     update_exit_controls(q,observations,now)
@@ -341,6 +369,7 @@ def precheck(r):
 
 def assess(r,f,b,ctx):
     if r['m'] in EXCLUDED_MARKETS: return None,'사용자 지정 제외'
+    if r['m'] in MARKET_ONLY: return None,'스테이블코인 시장 관찰 전용'
     if ctx['regime'] in ('급락','데이터 부족'): return None,'시장 급락/데이터 부족'
     if not usable_flow(f): return None,'체결 표본 부족'
     if f['buy']<(.60 if ctx['regime']=='하락' else .55): return None,'매수세 부족/분배 의심'
@@ -357,8 +386,8 @@ def assess(r,f,b,ctx):
     return dict(entry=px,stop=stop,t1=t1,t2=t2,upper=upper),None
 
 def summary(z):
-    q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5' and x.get('m') not in EXCLUDED_MARKETS]
-    active=sum(p.get('strategy')=='simple5' for m,p in q['open'].items() if m not in EXCLUDED_MARKETS)
+    q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5' and x.get('m') not in NON_TRADE_MARKETS]
+    active=sum(p.get('strategy')=='simple5' for m,p in q['open'].items() if m not in NON_TRADE_MARKETS)
     return f'간결형 모의 | 보유 {active} / 종료 {len(vals)}'+(f' / 평균 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족')
 
 def entry_range_text(lev):
@@ -418,7 +447,7 @@ def alert_evidence(z,a,now):
     if not strong_setup(a): return None
     cohort=[t for t in z.get("analysis_log",{}).get("trades",[])
             if t.get("exit_policy")=="confirmed_v2" and t.get("strategy")=="simple5"
-            and t.get("market") not in EXCLUDED_MARKETS
+            and t.get("market") not in NON_TRADE_MARKETS
             and t.get("market_regime")==a.get("market_regime")
             and isinstance(t.get("exited_at"),(int,float)) and 0<=now-t["exited_at"]<=30*86400
             and isinstance(t.get("net_return"),(int,float)) and math.isfinite(t["net_return"])
@@ -440,7 +469,7 @@ INTEREST_HOURLY_CAP=4
 def interest_setup(r,f,b,ctx):
     """Observation only: no historical win probability is implied."""
     try:
-        if r["m"] in EXCLUDED_MARKETS or ctx["regime"] in ("급락","데이터 부족"):
+        if r["m"] in NON_TRADE_MARKETS or ctx["regime"] in ("급락","데이터 부족"):
             return None
         if precheck(r) or not usable_flow(f): return None
         if f["buy"]<(.60 if ctx["regime"]=="하락" else .55) or f["net"]<.10:
@@ -455,7 +484,7 @@ def interest_setup(r,f,b,ctx):
 
 def interest_history(z,now):
     return [x for x in z.get("interest_alerts",[]) if 0<=now-x["at"]<=86400
-            and x["m"] not in EXCLUDED_MARKETS]
+            and x["m"] not in NON_TRADE_MARKETS]
 
 def interest_note(m,levels,lev,upgrade=False):
     title="관심 후보 · 조건 강화 (검증 부족)" if upgrade else "관심 후보 · 초기 매집 추정 (검증 부족)"
@@ -478,7 +507,7 @@ def select_interest(z,candidates,priority,now):
     for a in sorted(candidates,key=lambda a:(a["stage"],a["score"]),reverse=True):
         if len(out)>=2 or hourly>=INTEREST_HOURLY_CAP: break
         m=a["m"]
-        if m in priority or m in EXCLUDED_MARKETS: continue
+        if m in priority or m in NON_TRADE_MARKETS: continue
         if not 0<=now-a["at"]<=120: continue
         prev=latest.get(m)
         recent=prev and now-prev["at"]<INTEREST_COOLDOWN
@@ -495,7 +524,7 @@ def select_interest(z,candidates,priority,now):
 
 def alert_history(z,now):
     return [x for x in z.get("selective_alerts",[]) if 0<=now-x["at"]<=86400
-            and x["m"] not in EXCLUDED_MARKETS]
+            and x["m"] not in NON_TRADE_MARKETS]
 
 def missed_alerts(s):
     z=s.get("v20",{}); now=time.time()
@@ -560,6 +589,7 @@ def compact_notification(ctx,compact,events):
 def scan():
     now=v.utcnow(); epoch=now.timestamp(); s=v.load_state(); z=s.setdefault('v20',{}); q=paper5(z)
     archive_excluded(s,z,epoch)
+    archive_market_only(s,z,epoch)
     # Prior open positions may have been announced before selective mode.
     watched=set(z.setdefault('selective_watch',list(q['open'])))
     ctx=market_context(now); events=update_paper5(z,epoch,ctx)
@@ -578,7 +608,7 @@ def scan():
         try:
             time.sleep(.2); r=early(m,v.utcnow())
             if not r: charts[m]=(None,'거래봉 부족'); counts['거래봉 부족']+=1; continue
-            analyzed+=1; why=precheck(r); charts[m]=(r,why)
+            analyzed+=1; why='스테이블코인 시장 관찰 전용' if m in MARKET_ONLY else precheck(r); charts[m]=(r,why)
             if why: counts[why]+=1; continue
             ranked.append(r)
         except Exception: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1
@@ -709,6 +739,11 @@ def main():
         if len(matches)!=1: return '종목명 또는 코드를 확인하세요.'
         m=matches[0]
         if m in EXCLUDED_MARKETS: return '사용자 지정 제외 종목: 분석 및 추천 제외'
+        if m in MARKET_ONLY:
+            try:
+                b=book(m)
+                return label(m)+' | 현재 매도호가 '+fmt(b['ask'])+'원 / 시장 관찰 전용 (스테이블코인 · 매매 후보 제외)'
+            except Exception: return label(m)+' | 시장 관찰 전용 / 최신 호가 확인 불가'
         if v.warning(NAMES[m]): return '유의 종목: 신규 분석 제외'
         try:
             r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow()); b=book(m); ctx=market_context(v.utcnow())
@@ -724,7 +759,7 @@ def main():
             z=v.load_state().get('v20',{})
             items=z.get('latest_compact')
             candidates=([x['text'] for x in items if x['new']]+[x['text'] for x in items if not x['new']]) if items is not None else z.get('latest',[])
-            candidates=[x for x in candidates if not excluded_text(x)]
+            candidates=[x for x in candidates if not excluded_text(x) and not market_only_text(x)]
             text='최근 모의 후보 (저장 시점 '+z.get('latest_time','없음')+')\n'+('\n\n'.join(candidates[:10]) or '후보 없음')+'\n저장 시점 기준 · 현재 호가 재확인 필요 · 실제 주문 없음'
         telegram(text)
     v.telegram=command_sender
