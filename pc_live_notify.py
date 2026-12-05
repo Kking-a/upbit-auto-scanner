@@ -22,6 +22,22 @@ LABELS={
     "down3_short_window":"단기 급락",
 }
 CHUNK=8*1024*1024
+MARKET_URL="https://api.upbit.com/v1/market/all"
+
+def load_names():
+    try:
+        response=requests.get(MARKET_URL,timeout=10)
+        response.raise_for_status()
+        return {x["market"]:x["korean_name"] for x in response.json()
+                if x["market"].startswith("KRW-") and x.get("korean_name")}
+    except Exception:
+        print("Market names unavailable; using saved names or symbols.",flush=True)
+        return {}
+
+def coin_label(m,names):
+    symbol=m.removeprefix("KRW-")
+    name=names.get(m)
+    return f"{name}({symbol})" if name and name!=symbol else symbol
 
 def read_members(path,offset):
     """Read only complete gzip members; leave any concurrent partial write for next poll."""
@@ -73,11 +89,12 @@ def select(records,now):
         selected.append((shock,r,labels))
     return sorted(selected,key=lambda x:(x[0],abs(x[1].get("move",0))),reverse=True)
 
-def message(selected):
+def message(selected,names=None):
+    names=names or {}
     lines=["[PC 실시간 연구 신호] 실제 주문 없음"]
     for _,r,labels in selected[:5]:
         q=r["quote"]
-        line=r["m"].replace("KRW-","")+" | "+"/".join(LABELS[x] for x in labels)
+        line=coin_label(r["m"],names)+" | "+"/".join(LABELS[x] for x in labels)
         line+="\n관측 매도호가 "+format(q["ask"],".10g")+"원"
         line+=" / 단기 변화 "+format(r["move"],"+.2%")
         if r.get("recent_buy") is not None:
@@ -108,11 +125,16 @@ def run():
     if not send(token,chat,"PC 실시간 연구 알림 시작 | 실제 주문 없음 | 기존 GitHub 보고 유지"):
         raise SystemExit("Telegram startup test failed")
     started=time.time()
+    names=load_names()
+    names_checked=time.monotonic()
     offsets={}
     last={}
     print("PC notifier running. Waiting for new research signals.",flush=True)
     while True:
         now=time.time()
+        if time.monotonic()-names_checked >= 21600:
+            names.update(load_names())
+            names_checked=time.monotonic()
         today=datetime.now(timezone.utc).strftime("%Y%m%d")
         files=sorted(ROOT.glob("events-*.jsonl.gz"))
         # Today plus the previous day's file only if it was already being followed.
@@ -137,7 +159,7 @@ def run():
                 hits.append((shock,r,labels))
                 last[(m,group)]=now
         if hits:
-            send(token,chat,message(hits))
+            send(token,chat,message(hits,names))
             print("Research alert batch:",len(hits),flush=True)
         last={k:v for k,v in last.items() if now-v<3600}
         offsets={p:v for p,v in offsets.items() if p.exists() and
@@ -161,6 +183,8 @@ def selftest():
         assert len(rows)==1 and pos==2*len(payload)
     hits=select(row["records"],101)
     assert len(hits)==1 and "TEST" in message(hits)
+    assert "테스트코인(TEST)" in message(hits,{"KRW-TEST":"테스트코인"})
+    assert coin_label("KRW-UNKNOWN",{})=="UNKNOWN"
     assert not select(row["records"],200)
     print("Notifier self-test OK")
 
