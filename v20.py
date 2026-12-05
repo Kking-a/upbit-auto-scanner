@@ -285,9 +285,9 @@ def update_paper5(z, now, ctx=None):
             clear_lookup_failure(z,m)
         except Exception as exc:
             detail=record_lookup_failure(z,m,stage,exc,now)
-            # Keep every failure in the audit log; throttle repeated Telegram warnings.
+            # Keep every failure, notify initially, then only persistent failures every four hours.
             record=z['lookup_errors'][m]
-            if record['consecutive']>=3 and now-record.get('last_alert_at',0)>=4*3600:
+            if not record.get('last_alert_at') or (record['consecutive']>=3 and now-record['last_alert_at']>=4*3600):
                 lines.append(f'모의 보유 V20-5% {label(m)} | 조회 실패({detail}) / 판단 보류')
                 record['last_alert_at']=now
     update_exit_controls(q,observations,now)
