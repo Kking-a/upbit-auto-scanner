@@ -122,7 +122,7 @@ def run():
     chat=(keyring.get_password(SERVICE,"telegram_chat_id") or "").strip()
     if not token or not chat:
         raise SystemExit("Telegram credentials missing")
-    if not send(token,chat,"PC 실시간 연구 알림 시작 | 실제 주문 없음 | 기존 GitHub 보고 유지"):
+    if not send(token,chat,"PC 연구 수집 정상 | 미검증 연구 신호는 기록만 저장 | 실제 주문 없음"):
         raise SystemExit("Telegram startup test failed")
     started=time.time()
     health=ROOT.parent/"notifier-health.txt"
@@ -162,9 +162,9 @@ def run():
                 hits.append((shock,r,labels))
                 last[(m,group)]=now
         if hits:
-            health_ok=send(token,chat,message(hits,names))
-            health_written=0
-            print("Research alert batch:",len(hits),flush=True)
+            # Raw experimental observations remain in the collector files. No push
+            # until a separately validated target/stop model is available.
+            print("Research signals recorded without push:",len(hits),flush=True)
         last={k:v for k,v in last.items() if now-v<3600}
         offsets={p:v for p,v in offsets.items() if p.exists() and
                  (p.name=="events-"+today+".jsonl.gz" or now-p.stat().st_mtime<120)}
