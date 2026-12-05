@@ -89,24 +89,35 @@ def select(records,now):
             if r["kind"]!="observation" or m in EXCLUDED or not 0<=now-at<=MAX_AGE:
                 continue
             labels=set(r.get("labels",[]))
-            if labels & {"up3_short_window","down3_short_window","sell_pressure_resilience_proxy"}:
-                continue
-            if not labels & EARLY_LABELS: continue
+            if labels & {"down3_short_window","sell_pressure_resilience_proxy"}: continue
+            episodes=set(r.get("entry_episodes",[])) & {"early_entry_ready","breakout_continuation"}
+            breakout="breakout_continuation" in episodes
+            if not labels & EARLY_LABELS and not episodes: continue
             ask,bid,spread=q["ask"],q["bid"],q["spread"]
             buy,old,ratio,move,low=(r.get(k) for k in ("recent_buy","previous_buy","cash_ratio","move","low_proxy"))
             if not all(finite(x) for x in (ask,bid,spread,buy,move,low)): continue
-            if not (0<low<=ask and 0<bid<=ask and 0<=spread<=.004 and .55<=buy<=1 and -.003<=move<=.02 and ask/low<=1.025):
-                continue
+            if not (0<low<=ask and 0<bid<=ask and 0<=spread<=.004 and .55<=buy<=1 and -.003<=move<=.025): continue
+            if not breakout and (ask/low>1.025 or move>.02 or "up3_short_window" in labels): continue
             if not 0<=now-q["at"]<=MAX_AGE: continue
             reversal=finite(old) and 0<=old<=1 and buy-old>=.15
             volume=finite(ratio) and ratio>=1.5
             if not (reversal or volume): continue
             # Stronger is corroboration only, not a validated buy signal.
             stage=2 if reversal and volume and buy>=.65 and spread<=.003 else 1
+            if breakout:
+                support=r.get("recent_support"); jump=r.get("breakout_move")
+                if not (finite(support) and finite(jump) and 0<support<ask and .03<=jump<=.15
+                        and buy>=.70 and finite(ratio) and ratio>=2 and spread<=.003): continue
+                stop=support*.995
+                if not 0<1-stop*.9995/(ask*1.0005)<=.025: continue
+                stage=2
+            elif episodes and stage!=2: episodes=set()
             score=buy+(.2 if reversal else 0)+(.2 if volume else 0)
-            ceiling=min(ask*1.005,low*1.025)
+            ceiling=min(ask*1.005,(r["recent_support"]*.995*.9995/(1.0005*.975)) if breakout else low*1.025)
+            if ceiling<ask: continue
             selected.append(dict(m=m,at=at,ask=ask,ceiling=ceiling,buy=buy,move=move,
-                stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS]))
+                stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS],
+                episode=r.get("id") if episodes and stage==2 else None,breakout=breakout))
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
 
@@ -117,13 +128,17 @@ def eligible(selected,history,now):
     remaining=max(0,HOURLY_CAP-sum(now-x["at"]<3600 for x in recent))
     result=[]
     for a in selected:
-        if len(result)>=min(2,remaining): break
+        if len(result)>=2: break
         if not 0<=now-a["at"]<=MAX_AGE: continue
         prev=latest.get(a["m"])
         upgrade=bool(prev and prev["stage"]==1 and a["stage"]==2
             and now-prev["at"]<=3600 and a["ask"]<=prev["ceiling"])
-        if prev and not upgrade: continue
-        item=dict(a,upgrade=upgrade)
+        fresh_episode=bool(a.get("episode") and (not prev or a["episode"]!=prev.get("episode"))
+            and (not prev or now-prev["at"]>=60))
+        if prev and not upgrade and not fresh_episode: continue
+        if remaining<=0 and not fresh_episode: continue
+        item=dict(a,upgrade=upgrade or bool(prev and fresh_episode))
+        if not fresh_episode: remaining-=1
         result.append(item)
         latest[a["m"]]=item
     return result
@@ -132,7 +147,9 @@ def message(selected,names=None):
     names=names or {}
     lines=["[PC 실시간 관심 후보] 검증 부족"]
     for a in selected:
-        title="수급 조건 강화" if a["upgrade"] else "초기 매집 추정"
+        title=("급등 후 추가 상승 조건 (모의 후보)" if a.get("breakout") else
+               "새로운 진입 조건 재포착 (모의 후보)" if a["upgrade"] else
+               "강한 진입 조건 (모의 후보)" if a["stage"]==2 else "초기 매집 추정")
         lines.append(coin_label(a["m"],names)+" | "+title
             +"\n관찰가 "+format(a["ask"],".10g")+"원"
             +" / 추격 금지 상한 "+format(a["ceiling"],".10g")+"원"
@@ -213,7 +230,7 @@ def run():
         if hits:
             health_ok=send(token,chat,message(hits,names))
             if health_ok:
-                history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"]) for x in hits)
+                history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"],episode=x.get("episode")) for x in hits)
                 save_alert_history(history)
                 sent={x["m"] for x in hits}
                 pending=[x for x in pending if x["m"] not in sent]
@@ -263,6 +280,13 @@ def selftest():
     assert not eligible(select([base],101),[dict(prior,stage=2)],101)
     assert not eligible(select([base],101),[dict(prior,ceiling=99)],101)
     assert not eligible(select([base],101),[dict(prior,m="KRW-X"+str(i)) for i in range(4)],101)
+    renewed=dict(base,id="new",entry_episodes=["early_entry_ready"])
+    older=dict(prior,at=0,stage=2,episode="old")
+    assert eligible(select([renewed],101),[older],101)[0]["upgrade"]
+    assert not eligible(select([renewed],101),[dict(older,episode="new")],101)
+    surge=dict(base,id="break",labels=["breakout_continuation"],entry_episodes=["breakout_continuation"],recent_buy=.75,cash_ratio=2.5,breakout_move=.06,recent_support=99,low_proxy=94)
+    assert select([surge],101)[0]["breakout"]
+    assert not select([dict(surge,recent_support=95)],101)
     print("Notifier self-test OK")
 
 if __name__=="__main__":
