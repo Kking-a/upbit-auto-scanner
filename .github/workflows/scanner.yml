@@ -26,7 +26,7 @@ jobs:
         run: pip install requests numpy pandas
 
       - name: Validate scanner syntax
-        run: python -m py_compile v20.py research_v1.py pc_live_notify.py pc_live_sync.py
+        run: python -m py_compile v20.py research_v1.py pc_live_notify.py pc_live_sync.py pc_live_pilot.py
 
       - name: Verify safe PC report fallback
         run: |
@@ -75,7 +75,18 @@ jobs:
           assert not v20.select_interest(z,[candidate("KRW-C",now+1200)],set(),now+1200)
           assert len(v20.interest_history(z,now+1200))==4
           assert not v20.interest_history(z,now+90000)
-          print("PC fallback, selective and interest notification checks passed")
+          for m in v20.MARKET_ONLY:
+              assert not v20.interest_setup(dict(chart,m=m),flow,quote,ctx)
+              assert v20.assess(dict(chart,m=m),flow,quote,ctx)[0] is None
+              assert not v20.research.profile(dict(chart,m=m),flow,quote,ctx,None,None,v20.usable_flow)
+          s={"open":{"KRW-RLUSD":{"entry":100}}}
+          z={"paper5":{"open":{"KRW-USDT":{"entry":100},"KRW-TEST":{"entry":100}},"closed":[{"m":"KRW-RLUSD","net":.01}],"seen":{}}}
+          v20.archive_market_only(s,z,now)
+          assert not s["open"] and len(s["market_only_archive"])==1
+          assert set(z["paper5"]["open"])=={"KRW-TEST"}
+          assert len(z["paper5"]["market_only_archive"])==1 and len(z["paper5"]["closed"])==1
+          assert not v20.interest_history({"interest_alerts":[{"m":"KRW-RLUSD","at":now}]},now)
+          print("PC fallback, selective, interest and market-only notification checks passed")
           PY
 
       - name: Verify independent entry risk labels
