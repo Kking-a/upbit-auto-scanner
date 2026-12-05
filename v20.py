@@ -413,7 +413,10 @@ def assess_candidate(r,f,b,ctx):
 def summary(z):
     q=paper5(z); vals=[x['net'] for x in q['closed'] if x.get('strategy')=='simple5' and x.get('m') not in NON_TRADE_MARKETS]
     active=sum(p.get('strategy')=='simple5' for m,p in q['open'].items() if m not in NON_TRADE_MARKETS)
-    return f'간결형 모의 | 보유 {active} / 종료 {len(vals)}'+(f' / 평균 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족')
+    primary=f'간결형 모의 | 보유 {active} / 종료 {len(vals)}'+(f' / 평균 {st.mean(vals):+.2%} / 승률 {sum(x>0 for x in vals)/len(vals):.0%}' if vals else ' / 검증 부족')
+    surge=[x["net"] for x in q["closed"] if x.get("strategy")=="breakout5" and x.get("m") not in NON_TRADE_MARKETS]
+    held=sum(p.get("strategy")=="breakout5" for m,p in q["open"].items() if m not in NON_TRADE_MARKETS)
+    return primary+f"\n급등 지속형 모의 | 보유 {held} / 종료 {len(surge)}"+(f" / 평균 {st.mean(surge):+.2%} / 승률 {sum(x>0 for x in surge)/len(surge):.0%}" if surge else " / 검증 부족")
 
 def entry_range_text(lev):
     # Display only: current observed ask to existing chase ceiling, capped by
@@ -667,7 +670,8 @@ def scan():
             lev,why=assess_candidate(r,f,b,ctx)
             observations[m]=(f,b,None,"breakout separate") if breakout_chart(r) else (f,b,lev,why)
             state=condition.setdefault(m,{"ready":False})
-            if lev and not state.get("ready"): state.update(ready=True,episode=str(time.time()))
+            if lev and (not state.get("ready") or state.get("setup")!=lev.get("setup","simple5")):
+                state.update(ready=True,episode=str(time.time()),setup=lev.get("setup","simple5"))
             elif not lev: state["ready"]=False
             interest=interest_setup(r,f,b,ctx)
             if interest:
@@ -700,7 +704,7 @@ def scan():
                 # Freeze the original maximum acceptable ask for replay; do not chase.
                 k=(1-FEE5)/(1+FEE5)
                 ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
-                z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence))
+                z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence,episode=state.get("episode")))
                 note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
