@@ -20,7 +20,7 @@ STATE=ROOT/"sync-state-market-only-v2.json" # Rebuild retained aggregates; prese
 API="https://api.github.com/repos/Kking-a/upbit-pc-research"
 DEST="/contents/pc_summary.json"
 LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilience_proxy",
-        "up3_short_window","down3_short_window"}
+        "up3_short_window","down3_short_window","early_entry_ready","breakout_continuation"}
 HORIZONS={60,300,900,1800,3600}
 MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 
