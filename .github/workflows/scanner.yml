@@ -28,6 +28,9 @@ jobs:
       - name: Validate scanner syntax
         run: python -m py_compile v20.py research_v1.py
 
+      - name: Verify independent entry risk labels
+        run: python -c 'import research_v1 as r; r.test_entry_risk_experiment()'
+
       - name: Verify paper exit rules
         run: |
           python - <<'PY'
