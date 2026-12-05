@@ -7,6 +7,7 @@ import os
 import time
 import zlib
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from pathlib import Path
 
 import keyring
@@ -80,6 +81,38 @@ def read_members(path,offset):
             continue
     return rows,offset
 
+FEE=.0005
+
+def tick_round(price,up):
+    p=Decimal(str(price))
+    units=[('1000000','1000'),('500000','500'),('100000','100'),('50000','50'),('10000','10'),('5000','5'),('100','1'),('10','0.1'),('1','0.01'),('0.1','0.001'),('0.01','0.0001'),('0.001','0.00001'),('0.0001','0.000001'),('0.00001','0.0000001'),('0','0.00000001')]
+    for floor,unit in units:
+        if p>=Decimal(floor):
+            u=Decimal(unit)
+            return float((p/u).to_integral_value(rounding=ROUND_CEILING if up else ROUND_FLOOR)*u)
+    raise ValueError("negative price")
+
+def net(entry,exit_price):
+    return exit_price*(1-FEE)/(entry*(1+FEE))-1
+
+def paper_levels(ask,bid,ceiling,support):
+    """Hypothetical V20-style levels using local support, not predicted prices."""
+    if not all(finite(x) and x>0 for x in (ask,bid,ceiling,support)):
+        return None
+    stop=tick_round(support*.995,False)
+    if not 0<stop<bid<=ask<=ceiling:
+        return None
+    k=(1-FEE)/(1+FEE)
+    t1=tick_round(ask/k*1.03,True)
+    t2=tick_round(ask/k*1.05,True)
+    risk=-net(ask,stop)
+    if not 0<risk<=.025 or net(ask,t2)/risk<2:
+        return None
+    hi=tick_round(min(ceiling,k*stop/.975,k*(t2+2*stop)/3),False)
+    if hi<ask or not 0<-net(hi,stop)<=.025 or net(hi,t2)/-net(hi,stop)<2:
+        return None
+    return dict(entry=ask,upper=hi,stop=stop,t1=t1,t2=t2)
+
 def select(records,now):
     """Research-only early observations, never raw shock or sell signals."""
     selected=[]
@@ -117,6 +150,7 @@ def select(records,now):
             if ceiling<ask: continue
             selected.append(dict(m=m,at=at,ask=ask,ceiling=ceiling,buy=buy,move=move,
                 stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS],
+                levels=paper_levels(ask,bid,ceiling,r["recent_support"] if breakout else low),
                 episode=r.get("id") if episodes and stage==2 else None,breakout=breakout))
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
@@ -150,11 +184,24 @@ def message(selected,names=None):
         title=("급등 후 추가 상승 조건 (모의 후보)" if a.get("breakout") else
                "새로운 진입 조건 재포착 (모의 후보)" if a["upgrade"] else
                "강한 진입 조건 (모의 후보)" if a["stage"]==2 else "초기 매집 추정")
-        lines.append(coin_label(a["m"],names)+" | "+title
-            +"\n관찰가 "+format(a["ask"],".10g")+"원"
-            +" / 추격 금지 상한 "+format(a["ceiling"],".10g")+"원"
-            +"\n매수체결 "+format(a["buy"],".1%")+" / 단기 변화 "+format(a["move"],"+.2%"))
-    lines.append("실시간 관측 · 수익 확률·목표가 미검증 · 매수 추천 아님 · 실제 주문 없음")
+        lev=a.get("levels")
+        status="모의 진입 조건 충족" if lev and a["stage"]==2 else "대기"
+        def price(p): return f"{p:,.8f}".rstrip("0").rstrip(".")
+        block=coin_label(a["m"],names)+" | "+title+"\n상태: "+status
+        if lev:
+            p=lev["entry"]; hi=lev["upper"]
+            label="추천 매수가 (모의)" if a["stage"]==2 else "관찰 가격대 (모의)"
+            zone=price(p)+"~"+price(hi) if hi>p else price(p)
+            block+="\n"+label+": "+zone+"원"
+            for key,label in (("t1","1차 목표가"),("t2","2차 목표가"),("stop","손절가")):
+                block+="\n"+label+": "+price(lev[key])+"원 ("+format(net(p,lev[key]),"+.2%")+")"
+            block+="\n추격 금지: "+price(hi)+"원 초과"
+            block+="\n수익률 기준: "+price(p)+"원"
+        else:
+            block+="\n관찰가: "+price(a["ask"])+"원"
+            block+="\n추천 매수가·1/2차 목표가·손절가: 산정 불가 (위험 기준 미충족)"
+        lines.append(block)
+    lines.append("실시간 관측 · 모의 가격 기준 · 목표 도달 확률 미검증 · 실제 매수 추천/주문 없음")
     return "\n\n".join(lines)
 
 def load_alert_history():
@@ -287,6 +334,12 @@ def selftest():
     surge=dict(base,id="break",labels=["breakout_continuation"],entry_episodes=["breakout_continuation"],recent_buy=.75,cash_ratio=2.5,breakout_move=.06,recent_support=99,low_proxy=94)
     assert select([surge],101)[0]["breakout"]
     assert not select([dict(surge,recent_support=95)],101)
+    lev=paper_levels(100,99.8,100.5,99.5)
+    assert lev and lev["upper"]>=100 and net(100,lev["t1"])>=.03 and net(100,lev["t2"])>=.05
+    assert paper_levels(100,99.8,100.5,94) is None
+    sample=message([dict(hits[0],levels=lev)])
+    assert all(x in sample for x in ("추천 매수가","1차 목표가","2차 목표가","손절가","추격 금지","모의 진입 조건 충족"))
+    assert "대기" in message([dict(hits[0],levels=None)])
     print("Notifier self-test OK")
 
 if __name__=="__main__":
