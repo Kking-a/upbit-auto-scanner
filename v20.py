@@ -433,15 +433,74 @@ def alert_evidence(z,a,now):
     if p<.60 or lower<.50 or avg<=0 or hit<.50: return None
     return dict(n=n,wins=wins,avg=avg,first_rate=hit)
 
+INTEREST_COOLDOWN=6*3600
+INTEREST_VALID=3600
+INTEREST_HOURLY_CAP=4
+
+def interest_setup(r,f,b,ctx):
+    """Observation only: no historical win probability is implied."""
+    try:
+        if r["m"] in EXCLUDED_MARKETS or ctx["regime"] in ("급락","데이터 부족"):
+            return None
+        if precheck(r) or not usable_flow(f): return None
+        if f["buy"]<(.60 if ctx["regime"]=="하락" else .55) or f["net"]<.10:
+            return None
+        if not 0<=b["spread"]<=.004: return None
+        upper=tick_round(min(r["px"]*1.005,r["vwap"]*1.02),False)
+        stop=tick_round(r["support"]*.995,False)
+        if not 0<stop<b["bid"]<=b["ask"]<=upper: return None
+        return dict(entry=b["ask"],ceiling=upper,stop=stop)
+    except (KeyError,TypeError,ValueError,ArithmeticError):
+        return None
+
+def interest_history(z,now):
+    return [x for x in z.get("interest_alerts",[]) if 0<=now-x["at"]<=86400
+            and x["m"] not in EXCLUDED_MARKETS]
+
+def interest_note(m,levels,lev,upgrade=False):
+    title="관심 후보 · 조건 강화 (검증 부족)" if upgrade else "관심 후보 · 초기 매집 추정 (검증 부족)"
+    if lev:
+        return compact_candidate(m,lev,title)+"\n목표가는 가상 기준 · 수익 확률 미검증"
+    return (label(m)+" | "+title+"\n관찰가 "+fmt(levels["entry"])+"원 / "+fmt(levels["ceiling"])+"원 초과 추격 금지"
+            +"\n매수 조건 미충족 · 진입 대기")
+
+def select_interest(z,candidates,priority,now):
+    """Bound noisy observation pushes, not research collection or priority alerts."""
+    history=interest_history(z,now)
+    hourly=sum(0<=now-x["at"]<3600 for x in history)
+    latest={}
+    for x in history: latest[x["m"]]=x
+    for x in alert_history(z,now):
+        if x["m"] not in latest or x["at"]>=latest[x["m"]]["at"]:
+            latest[x["m"]]=dict(x,stage=3)
+    out=[]
+    for a in sorted(candidates,key=lambda a:(a["stage"],a["score"]),reverse=True):
+        if len(out)>=2 or hourly>=INTEREST_HOURLY_CAP: break
+        m=a["m"]
+        if m in priority or m in EXCLUDED_MARKETS: continue
+        if not 0<=now-a["at"]<=120: continue
+        prev=latest.get(m)
+        recent=prev and now-prev["at"]<INTEREST_COOLDOWN
+        upgrade=bool(recent and prev["stage"]==1 and a["stage"]==2
+                     and now-prev["at"]<=INTEREST_VALID
+                     and a["levels"]["entry"]<=prev["levels"]["ceiling"]
+                     and a["levels"]["entry"]>prev["levels"]["stop"])
+        if recent and not upgrade: continue
+        item=dict(m=m,at=now,stage=a["stage"],levels=a["levels"])
+        history.append(item); latest[m]=item; hourly+=1
+        out.append(dict(new=True,text=interest_note(m,a["levels"],a["lev"],upgrade)))
+    z["interest_alerts"]=history
+    return out
+
 def alert_history(z,now):
     return [x for x in z.get("selective_alerts",[]) if 0<=now-x["at"]<=86400
             and x["m"] not in EXCLUDED_MARKETS]
 
 def missed_alerts(s):
     z=s.get("v20",{}); now=time.time()
-    recent=alert_history(z,now)
+    recent=sorted([dict(x,stage=3) for x in alert_history(z,now)]+interest_history(z,now),key=lambda x:x["at"])
     if not recent:
-        return "최근 24시간 놓친 알림: 검증 기준을 통과한 신호 없음. 연구 및 모의매매는 계속 진행 중."
+        return "최근 24시간 놓친 알림: 우선·관심 후보 없음. 연구 및 모의매매는 계속 진행 중."
     seen=set(); rows=[]
     ctx=market_context(v.utcnow())
     for item in reversed(recent):
@@ -455,6 +514,21 @@ def missed_alerts(s):
             if m not in NAMES or v.warning(NAMES[m]):
                 rows.append(prefix+" / 신규 진입 제외"); continue
             b=book(m)
+            if item.get("stage",3)<3:
+                if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
+                    rows.append(prefix+" / 관심 후보 / 현재 "+fmt(b["ask"])+"원 / 가격 이탈·추격 금지"); continue
+                r=early(m,v.utcnow()); f=flow_sample(m,v.utcnow()); b=book(m)
+                if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
+                if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
+                    rows.append(prefix+" / 관심 후보 / 가격 이탈·추격 금지"); continue
+                observed=interest_setup(r,f,b,ctx) if r else None
+                if not observed:
+                    rows.append(prefix+" / 관심 후보 / 현재 조건 미충족"); continue
+                fresh,_=assess(r,f,b,ctx)
+                if fresh: fresh["upper"]=min(fresh["upper"],lev["ceiling"])
+                observed["ceiling"]=min(observed["ceiling"],lev["ceiling"])
+                age_note=" / 기존 신호 만료, 현재 조건 재관측" if now-item["at"]>INTEREST_VALID else " / 현재 조건 재확인"
+                rows.append(prefix+age_note+"\n"+interest_note(m,observed,fresh)); continue
             if not p or p.get("time")!=item["at"] or p.get("first") or p.get("trail"):
                 rows.append(prefix+" / 기존 모의 종료·목표 도달 또는 신호 만료"); continue
             if b["ask"]>lev["ceiling"] or b["bid"]<=lev["stop"]:
@@ -510,7 +584,7 @@ def scan():
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
-    messages=[]; compact=[]; notify_entries=[]; qualified=0; opened=0; capacity_skips=0; repeat_skips=0
+    messages=[]; compact=[]; notify_entries=[]; interest_candidates=[]; priority_markets=set(); qualified=0; opened=0; capacity_skips=0; repeat_skips=0
     z["selective_alerts"]=alert_history(z,epoch)
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
     for r in selected:
@@ -521,6 +595,12 @@ def scan():
             if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
             lev,why=assess(r,f,b,ctx)
             observations[m]=(f,b,lev,why)
+            interest=interest_setup(r,f,b,ctx)
+            if interest:
+                if lev:
+                    k=(1-FEE5)/(1+FEE5)
+                    interest["ceiling"]=max(lev["entry"],tick_round(min(lev["upper"],k*lev["stop"]/.975,k*(lev["t2"]+2*lev["stop"])/3),False))
+                interest_candidates.append(dict(m=m,at=time.time(),stage=2 if lev else 1,levels=interest,lev=lev,score=f["buy"]+min(r["ratio"],5)/10))
             if why: counts[why]+=1; continue
             qualified+=1; text=describe(r,f,lev); messages.append(text)
             if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
@@ -550,6 +630,7 @@ def scan():
                 note=compact_candidate(m,lev2,"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
+                priority_markets.add(m)
                 watched.add(m)
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
                 first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
@@ -558,6 +639,25 @@ def scan():
             counts['체결/호가 조회 실패']+=1
             if lev and not any(x['text'].startswith(label(m)+' |') for x in compact):
                 compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 직전 확인 실패')))
+    # Refresh prices before dispatching interest observations.
+    fresh_interest=[]
+    if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
+    for a in sorted(interest_candidates,key=lambda a:(a["stage"],a["score"]),reverse=True)[:8]:
+        if a["m"] in priority_markets or time.time()-a["at"]>120: continue
+        try:
+            m=a["m"]; r=charts[m][0]; f=flow_sample(m,v.utcnow()); b=book(m)
+            if time.time()-ctx["at"]>120: ctx=market_context(v.utcnow())
+            interest=interest_setup(r,f,b,ctx)
+            if not interest or b["ask"]>a["levels"]["ceiling"] or b["bid"]<=a["levels"]["stop"]: continue
+            lev,_=assess(r,f,b,ctx)
+            interest["ceiling"]=min(interest["ceiling"],a["levels"]["ceiling"])
+            if lev:
+                lev["upper"]=min(lev["upper"],interest["ceiling"])
+                k=(1-FEE5)/(1+FEE5)
+                interest["ceiling"]=max(lev["entry"],tick_round(min(lev["upper"],k*lev["stop"]/.975,k*(lev["t2"]+2*lev["stop"])/3),False))
+            fresh_interest.append(dict(a,at=time.time(),stage=2 if lev else 1,levels=interest,lev=lev))
+        except Exception: continue
+    notify_entries.extend(select_interest(z,fresh_interest,priority_markets,time.time()))
     log=audit_state(z)
     log['scans'].append(dict(at=epoch,market_regime=ctx['regime'],market_trends=ctx.get('trends',{}),
         total=total,analyzed=analyzed,prequalified=len(ranked),selected=len(selected),qualified=qualified,
@@ -636,7 +736,7 @@ def main():
     s=v.load_state(); z=s.get("v20",{})
     local=v.utcnow().tz_convert("Asia/Seoul"); day=local.strftime("%Y-%m-%d")
     if local.hour>=9 and z.get("missed_digest_day")!=day:
-        if alert_history(z,time.time()): telegram(missed_alerts(s))
+        if alert_history(z,time.time()) or interest_history(z,time.time()): telegram(missed_alerts(s))
         z["missed_digest_day"]=day; v.save(s)
 
 if __name__=='__main__': main()
