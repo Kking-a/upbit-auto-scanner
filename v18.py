@@ -118,6 +118,10 @@ def analysis(symbol, cost=None):
     except ValueError: return head+'\n호가/체결 표본 부족: 수급 판단 보류.'
 
 
+def missed_alerts(s):
+    return "놓친 알림 조회는 V20 실행에서 지원합니다."
+
+
 def commands():
     token=os.environ['TELEGRAM_BOT_TOKEN']; owner=os.environ['TELEGRAM_CHAT_ID'].strip()
     s=v.load_state(); offset=s.get('v18_update_offset',0)
@@ -139,10 +143,11 @@ def commands():
                 if not math.isfinite(cost) or cost<=0: raise ValueError()
                 answer=analysis(text[1].upper(),cost)
             elif cmd=='/추천': answer='최근 관찰 후보 (추천 아님) | '+q.get('latest_time','기록 없음')+'\n'+'\n\n'.join(q.get('latest',[]))
+            elif cmd=='/놓친알림' and len(text)==1: answer=missed_alerts(s)
             elif cmd=='/수익률': answer=report(s)
             elif cmd=='/시장':
                 t=v.api('ticker',markets='KRW-BTC')[0]; answer=f'BTC {v.fmt(t["trade_price"])}원 / 전일 대비 {t["signed_change_rate"]:+.2%}\n시장 전체 방향 예측 아님.'
-            else: answer='/분석 FOLD | /보유 STX 429 | /추천 | /수익률 | /시장\n15분 실행 시 처리, 즉시 응답 아님.'
+            else: answer='/분석 FOLD | /보유 STX 429 | /추천 | /놓친알림 | /수익률 | /시장\n다음 탐색 실행 시 처리, 즉시 응답 아님.'
         except Exception: answer='명령 처리 실패: 종목/입력값 또는 API 상태 확인. 인증정보 비공개.'
         v.telegram(answer); v.save(s)
 
