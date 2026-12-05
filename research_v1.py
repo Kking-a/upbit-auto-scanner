@@ -95,7 +95,54 @@ def test_entry_risk_experiment():
     assert not entry_risk_experiment(r,f,b,ctx,146)["quality_pass"]
     assert not entry_risk_experiment({"m":"KRW-USDT"},f,b,ctx,101)["quality_pass"]
     assert not entry_risk_experiment(r,dict(f,buy=.4),b,ctx,101)["quality_pass"]
+    test_early_features()
 
+
+# Research only: compare pre-breakout hypotheses against all eligible controls.
+EARLY_VERSION="early-reversal-v1"
+def early_features(current, prior):
+    r=current.get("chart") or {}
+    at=current["at"]
+    valid=[p for p in prior if 120<=at-p["at"]<=900 and p.get("chart")]
+    if not r or not valid:
+        return {"version":EARLY_VERSION,"eligible":False,"labels":[],"reason":"missing_chart_or_prior"}
+    base=max(valid,key=lambda p:p["at"]); old=base["chart"]
+    if any(not isinstance(x.get(k),(int,float)) or not math.isfinite(x[k]) for x in (r,old) for k in ("ratio","obv","support")):
+        return {"version":EARLY_VERSION,"eligible":False,"labels":[],"reason":"missing_features"}
+    mid=current["mid"]; support=r["support"]; spread=current.get("spread")
+    if not (support>0 and base["mid"]>0 and isinstance(spread,(float,int)) and 0<=spread<=.012):
+        return {"version":EARLY_VERSION,"eligible":False,"labels":[],"reason":"quote_quality"}
+    move=mid/base["mid"]-1; gap=mid/support-1
+    ratio_delta=r["ratio"]-old["ratio"]; obv_delta=r["obv"]-old["obv"]
+    near=-.01<=gap<=.035; holding=move>=-.005
+    improving=ratio_delta>=.25 or obv_delta>=.20
+    labels=[]
+    if near and holding and improving and r["ratio"]>=.8:
+        labels.append("support_momentum_turn")
+    if near and holding and improving and current.get("regime") in ("하락","급락") and move>0:
+        labels.append("rising_in_weak_market")
+    flows=[p for p in prior if 120<=at-p["at"]<=1200 and p.get("flow_usable") and p.get("flow")]
+    prev=max(flows,key=lambda p:p["at"]) if flows else None
+    f=current.get("flow") if current.get("flow_usable") else None
+    buy=f.get("buy") if f else None
+    old_buy=prev["flow"].get("buy") if prev else None
+    if near and holding and isinstance(buy,(int,float)) and buy<=.35 and r["ratio"]>=1:
+        labels.append("sell_pressure_price_resilience_proxy")
+    if near and holding and isinstance(buy,(int,float)) and isinstance(old_buy,(int,float)) and buy>=.50 and buy-old_buy>=.15:
+        labels.append("buy_flow_reversal")
+    return {"version":EARLY_VERSION,"eligible":True,"labels":labels,"previous_at":base["at"],
+        "move":move,"support_gap":gap,"ratio_delta":ratio_delta,"obv_delta":obv_delta,
+        "buy":buy,"previous_buy":old_buy,"previous_flow_at":prev["at"] if prev else None}
+
+def test_early_features():
+    p={"at":1000,"mid":100,"chart":{"ratio":.8,"obv":-.4,"support":99},"flow_usable":True,"flow":{"buy":.2}}
+    q={"at":1300,"mid":101,"spread":.002,"chart":{"ratio":1.5,"obv":.2,"support":99},"flow_usable":True,"flow":{"buy":.55},"regime":"하락"}
+    assert {"support_momentum_turn","rising_in_weak_market","buy_flow_reversal"}<=set(early_features(q,[p])["labels"])
+    assert not early_features(q,[])["eligible"]
+    assert not early_features(q,[dict(p,at=1400)])["eligible"]
+    assert not early_features(dict(q,spread=.03),[p])["eligible"]
+    assert "buy_flow_reversal" not in early_features(dict(q,flow_usable=False),[p])["labels"]
+    assert not early_features(dict(q,mid=110),[p])["labels"]
 
 # Independent event study: no entry filter, no recommendation, no extra API requests.
 # Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
@@ -104,7 +151,7 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
     # Keep the rolling observation cache separate from the main paper ledger.
     cache=ROOT/"shock_history.json"
     history=json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else s.pop("shock_history",{})
-    events=[]; counts={}
+    events=[]; counts={}; early_counts={}; early_outcomes=[]
     for m,(r,pre) in charts.items():
         if m in EXCLUDED_MARKETS or m in STABLE: continue
         obs=observations.get(m)
@@ -124,6 +171,7 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
             "flow":f,"flow_usable":bool(usable(f)),"regime":ctx["regime"],"trends":ctx.get("trends",{})}
         prior=[p for p in history.get(m,[]) if 0<at-p["at"]<=3900]
         if history.get(m) and at<=history[m][-1]["at"]: continue
+        current["early_reversal"]=early_features(current,prior)
         for h,tolerance in SHOCK_HORIZONS.items():
             target=at-h*60
             valid=[p for p in prior if abs(p["at"]-target)<=tolerance]
@@ -135,6 +183,20 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
             n["observed"]+=1
             for key,hit in (("up3",move>=.03),("up5",move>=.05),("down3",move<=-.03),("down5",move<=-.05)):
                 n[key]+=int(hit)
+            early=base.get("early_reversal") or {}
+            if early.get("eligible"):
+                labels=early.get("labels",[])
+                net_move=net(base["ask"],bid)
+                for label in labels or ["no_early_label"]:
+                    key=str(h)+":"+base["signal_state"]+":"+label
+                    z=early_counts.setdefault(key,{"observed":0,"up3_net":0,"up5_net":0,"down3_net":0,"sum_net":0.0})
+                    z["observed"]+=1
+                    z["up3_net"]+=int(net_move>=.03); z["up5_net"]+=int(net_move>=.05)
+                    z["down3_net"]+=int(net_move<=-.03); z["sum_net"]+=net_move
+                if labels:
+                    early_outcomes.append({"m":m,"at":at,"baseline_at":base["at"],"horizon_minutes":h,
+                        "actual_minutes":(at-base["at"])/60,"net_ask_to_bid":net_move,
+                        "baseline":base,"current":current,"version":EARLY_VERSION})
             if abs(move)>=.03:
                 events.append({"m":m,"at":at,"horizon_minutes":h,"actual_minutes":(at-base["at"])/60,
                     "move_mid":move,"net_ask_to_bid":net(base["ask"],bid),
@@ -146,16 +208,32 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
     tmp=cache.with_suffix(".tmp")
     tmp.write_text(json.dumps(history,ensure_ascii=False,allow_nan=False,separators=(",",":")),encoding="utf-8")
     tmp.replace(cache)
+    append("early-outcomes",early_outcomes,now)
+    append("early-coverage",[{"at":now,"version":EARLY_VERSION,"counts":early_counts,
+        "note":"overlapping quote snapshots; hypothetical fee-adjusted outcomes, not actual trades or independent samples; labels can overlap"}],now)
     append("shock-events",events,now)
     append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
         "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
 
 def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
-    # Reuse existing flow observations; rotate 16 rejected/unselected markets per run.
+    # Preserve the 16-market API budget: 8 rotating controls, up to 8 priority candidates.
     candidates=sorted(set(charts)-set(existing)-EXCLUDED_MARKETS)
     offset=int(s.get("offset",0))%max(1,len(candidates))
-    extra=(candidates[offset:]+candidates[:offset])[:16]
-    s["offset"]=(offset+len(extra))%max(1,len(candidates))
+    rotated=candidates[offset:]+candidates[:offset]
+    extra=rotated[:8]
+    cache=ROOT/"shock_history.json"
+    history=json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
+    priority=[]
+    for m in rotated[8:]:
+        r,pre=charts[m]; q=quotes.get(m)
+        if m in STABLE or not r or not q: continue
+        cur={"at":q["at"],"mid":(q["ask"]+q["bid"])/2,"spread":q["spread"],"chart":r,"regime":ctx["regime"]}
+        features=early_features(cur,history.get(m,[]))
+        if features.get("labels"):
+            priority.append((len(features["labels"]),features["ratio_delta"]+features["obv_delta"],m))
+    extra.extend(m for _,__,m in sorted(priority,reverse=True)[:8])
+    extra.extend(m for m in rotated if m not in extra and len(extra)<16)
+    s["offset"]=(offset+min(8,len(candidates)))%max(1,len(candidates))
     observations={m:r for m,r in existing.items() if m not in EXCLUDED_MARKETS}
     for m in extra:
         r,pre=charts[m]
