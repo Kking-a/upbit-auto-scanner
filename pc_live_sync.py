@@ -20,7 +20,8 @@ STATE=ROOT/"sync-state-market-only-v2.json" # Rebuild retained aggregates; prese
 API="https://api.github.com/repos/Kking-a/upbit-pc-research"
 DEST="/contents/pc_summary.json"
 LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilience_proxy",
-        "up3_short_window","down3_short_window","early_entry_ready","breakout_continuation"}
+        "up3_short_window","down3_short_window","early_entry_ready","breakout_continuation",
+        "prebreakout_flow","prebreakout_depth","prebreakout_compression"}
 HORIZONS={60,300,900,1800,3600}
 MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 
@@ -35,6 +36,27 @@ def collect(s, day, rows):
             m=r.get("m","")
             if m in MARKET_ONLY: continue
             if not m.startswith("KRW-") or not m[4:].isalnum() or len(m)>24:
+                continue
+            if r.get("kind")=="shock_audit":
+                h=r.get("horizon_sec"); direction=r.get("direction"); move=r.get("move")
+                if h not in HORIZONS or direction not in ("up","down","neutral") or not isinstance(move,(int,float)) or not math.isfinite(move): continue
+                key=str(h)+":"+direction
+                a=b.setdefault("shock_audit",{}).setdefault(key,{"n":0,"move_sum":0.0,"up5":0,"down5":0,"up10":0,"down10":0,"labels":{},"features":{}})
+                a["n"]+=1; a["move_sum"]+=move
+                a["up5"]+=int(move>=.05); a["down5"]+=int(move<=-.05)
+                a["up10"]+=int(move>=.10); a["down10"]+=int(move<=-.10)
+                for label in set(r.get("baseline_labels",[])) & LABELS:
+                    a["labels"][label]=a["labels"].get(label,0)+1
+                for window,f in r.get("baseline_features",{}).items():
+                    if window not in ("60","300","900","1800","3600") or not isinstance(f,dict): continue
+                    w=a["features"].setdefault(window,{"n":0,"values":{}}); w["n"]+=1
+                    for name in ("move","range","old_range","cash","cash_ratio","buy","old_buy","large_buy","large_sell","large_buy_n","large_sell_n","trades","spread","bid_change","ask_change","imbalance"):
+                        value=f.get(name)
+                        if isinstance(value,(int,float)) and math.isfinite(value):
+                            v=w["values"].setdefault(name,{"n":0,"sum":0.0}); v["n"]+=1; v["sum"]+=value
+                if direction!="neutral":
+                    k=b.setdefault("shock_markets",{}).setdefault(m,{})
+                    k[key]=k.get(key,0)+1
                 continue
             if r.get("kind")=="observation":
                 for label in labels:
@@ -103,7 +125,7 @@ def publish(s):
         if r.status_code not in (200,404):
             raise RuntimeError("File check HTTP "+str(r.status_code))
         data={"version":"pc-aggregate-v1","updated_utc":datetime.now(timezone.utc).isoformat(),
-              "note":"UTC file days; stablecoins excluded from return aggregates, raw local market summaries retained; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible.",
+              "note":"UTC file days; stablecoins excluded from return aggregates, raw local market summaries retained; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible. Shock audit compares earlier features by horizon and direction; overlapping windows and different sampling rates mean group counts are not calibrated probabilities. Depth changes are proxies, not proof of executed wall consumption.",
               "days":s["days"]}
         payload=json.dumps(data,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()
         if len(payload)>1_000_000:
@@ -170,6 +192,10 @@ def selftest():
     assert z["n"]==1 and z["missing"]==1 and z["up3"]==1 and z["up5"]==0
     collect(s,"20261205",[{"records":[{"kind":"observation","m":"KRW-RLUSD","labels":["buy_flow_reversal"]},{"kind":"outcome","m":"KRW-RLUSD","labels":["buy_flow_reversal"],"horizon_sec":300,"net":.05}]}])
     assert z["n"]==1 and "KRW-RLUSD" not in s["days"]["20261205"]["markets"]
+    collect(s,"20261205",[{"records":[{"kind":"shock_audit","m":"KRW-TEST","horizon_sec":300,"direction":"up","move":.10,"baseline_labels":["prebreakout_flow"],"baseline_features":{"300":{"buy":.7,"cash_ratio":2}}}]}])
+    a=s["days"]["20261205"]["shock_audit"]["300:up"]
+    assert a["n"]==1 and a["up10"]==1 and a["labels"]["prebreakout_flow"]==1
+    assert a["features"]["300"]["values"]["buy"]["sum"]==.7
     print("Sync self-test OK")
 
 if __name__=="__main__":
