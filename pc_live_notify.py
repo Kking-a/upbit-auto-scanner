@@ -195,6 +195,8 @@ def message(selected,names=None):
             block+="\n"+label+": "+zone+"원"
             for key,label in (("t1","1차 목표가"),("t2","2차 목표가"),("stop","손절가")):
                 block+="\n"+label+": "+price(lev[key])+"원 ("+format(net(p,lev[key]),"+.2%")+")"
+            if a["stage"]==2:
+                block+="\n추천 유효 1시간 · 매수 1호가 기준 추적"
             block+="\n추격 금지: "+price(hi)+"원 초과"
             block+="\n수익률 기준: "+price(p)+"원"
         else:
@@ -231,7 +233,150 @@ def send(token,chat,text):
         print("Telegram network error (credentials hidden)",flush=True)
         return False
 
+SIGNAL_LIFETIME = 3600
+REBOUND_WINDOW = 3600
+
+
+def tracking_db(path):
+    import sqlite3
+    db = sqlite3.connect(path, timeout=15)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS signals (
+            id TEXT PRIMARY KEY, market TEXT NOT NULL, started REAL NOT NULL,
+            entry REAL NOT NULL, t1 REAL NOT NULL, t2 REAL NOT NULL, stop REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active', first_hit INTEGER DEFAULT 0,
+            last_at REAL DEFAULT 0, stopped_at REAL, stopped_price REAL,
+            rebound_high REAL, rebound_high_at REAL, rebound_last REAL);
+        CREATE INDEX IF NOT EXISTS live_signals ON signals(status,market);
+        CREATE TABLE IF NOT EXISTS notices (
+            signal TEXT, kind TEXT, at REAL, price REAL, sent INTEGER DEFAULT 0,
+            PRIMARY KEY(signal,kind));
+    """)
+    return db
+
+
+def register_signals(db, hits, announced):
+    with db:
+        for h in hits:
+            lev = h.get("levels")
+            if h["stage"] != 2 or not lev:
+                continue
+            key = h["m"] + ":" + str(h.get("episode") or h["at"])
+            db.execute("""INSERT OR IGNORE INTO signals
+                (id,market,started,entry,t1,t2,stop) VALUES(?,?,?,?,?,?,?)""",
+                (key,h["m"],announced,lev["entry"],lev["t1"],lev["t2"],lev["stop"]))
+
+
+def notice(db, row, kind, at, price=None):
+    db.execute("INSERT OR IGNORE INTO notices(signal,kind,at,price) VALUES(?,?,?,?)",
+               (row["id"],kind,at,price))
+
+
+def advance_quote(db, market, at, bid):
+    if not finite(bid) or bid <= 0 or not finite(at):
+        return
+    with db:
+        rows = db.execute("""SELECT * FROM signals WHERE market=? AND
+            status IN ('active','rebound') AND started<=? AND last_at<=?""",
+            (market,at,at)).fetchall()
+        for row in rows:
+            key = row["id"]
+            if row["status"] == "rebound":
+                if at <= row["stopped_at"] + REBOUND_WINDOW:
+                    db.execute("""UPDATE signals SET rebound_high_at=CASE WHEN ?>rebound_high
+                        THEN ? ELSE rebound_high_at END, rebound_high=max(rebound_high,?),
+                        rebound_last=?, last_at=? WHERE id=?""",(bid,at,bid,bid,at,key))
+                continue
+            if at >= row["started"] + SIGNAL_LIFETIME:
+                continue
+            if bid <= row["stop"]:
+                notice(db,row,"stop",at,bid)
+                db.execute("""UPDATE signals SET status='rebound',stopped_at=?,stopped_price=?,
+                    rebound_high=?,rebound_high_at=?,rebound_last=?,last_at=? WHERE id=?""",
+                    (at,bid,bid,at,bid,at,key))
+                continue
+            if bid >= row["t1"] and not row["first_hit"]:
+                notice(db,row,"t1",at,bid)
+                db.execute("UPDATE signals SET first_hit=1 WHERE id=?",(key,))
+            if bid >= row["t2"]:
+                notice(db,row,"t2",at,bid)
+                db.execute("UPDATE signals SET status='complete' WHERE id=?",(key,))
+            db.execute("UPDATE signals SET last_at=? WHERE id=?",(at,key))
+
+
+def expire_signals(db, now):
+    with db:
+        for row in db.execute("SELECT * FROM signals WHERE status='active' AND started<=?",
+                              (now-SIGNAL_LIFETIME,)).fetchall():
+            notice(db,row,"expired",row["started"]+SIGNAL_LIFETIME)
+            db.execute("UPDATE signals SET status='expired' WHERE id=?",(row["id"],))
+        db.execute("UPDATE signals SET status='stopped' WHERE status='rebound' AND stopped_at<=?",
+                   (now-REBOUND_WINDOW,))
+
+
+def watch_quotes(path):
+    from websockets.sync.client import connect
+    db = tracking_db(path)
+    while True:
+        try:
+            markets = lambda: tuple(r[0] for r in db.execute(
+                "SELECT DISTINCT market FROM signals WHERE status IN ('active','rebound') ORDER BY market"))
+            expire_signals(db,time.time())
+            if not markets():
+                time.sleep(.5)
+                continue
+            with connect("wss://api.upbit.com/websocket/v1",open_timeout=8,close_timeout=1) as ws:
+                subscribed = ()
+                check = 0
+                while True:
+                    if time.monotonic() >= check:
+                        expire_signals(db,time.time())
+                        current = markets()
+                        if not current:
+                            break
+                        if current != subscribed:
+                            ws.send(json.dumps([{"ticket":"paper-tracker"},
+                                {"type":"orderbook","codes":current}]))
+                            subscribed = current
+                        check = time.monotonic()+.5
+                    try:
+                        quote = json.loads(ws.recv(timeout=.5))
+                    except TimeoutError:
+                        continue
+                    if "error" in quote:
+                        raise ValueError("orderbook subscription rejected")
+                    advance_quote(db,quote["code"],quote["timestamp"]/1000,
+                                  quote["orderbook_units"][0]["bid_price"])
+        except Exception as exc:
+            print("Tracking feed retry:",type(exc).__name__,flush=True)
+            time.sleep(2)
+
+
+def deliver_notices(path,token,chat):
+    db = tracking_db(path)
+    labels = {"t1":"1차 목표가 도달","t2":"2차 목표가 도달","stop":"손절가 도달","expired":"추천 신호 만료"}
+    while True:
+        expire_signals(db,time.time())
+        row = db.execute("""SELECT n.*,s.market,s.started,s.entry,s.t1,s.t2,s.stop FROM notices n
+            JOIN signals s ON s.id=n.signal WHERE sent=0 ORDER BY n.at,n.rowid LIMIT 1""").fetchone()
+        if row is None:
+            time.sleep(.5)
+            continue
+        msg = f"[모의 추적] {row['market']} | {labels[row['kind']]}\n추천 시각 {datetime.fromtimestamp(row['started']):%m-%d %H:%M:%S} · 기준가 {row['entry']:g}원"
+        if row["price"] is not None:
+            msg += f"\n설정가 {row[row['kind']]:g}원 · 관측 매수 1호가 {row['price']:g}원"
+        if send(token,chat,msg):
+            with db:
+                db.execute("UPDATE notices SET sent=1 WHERE signal=? AND kind=?",(row["signal"],row["kind"]))
+        else:
+            time.sleep(10)
+
+
+
 def run():
+    import threading
     token=(keyring.get_password(SERVICE,"telegram_bot_token") or "").strip()
     chat=(keyring.get_password(SERVICE,"telegram_chat_id") or "").strip()
     if not token or not chat:
@@ -242,6 +387,10 @@ def run():
     health=ROOT.parent/"notifier-health.txt"
     health_ok=True
     health_written=0
+    db_path = ROOT.parent/"pc-signal-tracking-v1.sqlite3"
+    signal_db = tracking_db(db_path)
+    for target, args in ((watch_quotes,(db_path,)),(deliver_notices,(db_path,token,chat))):
+        threading.Thread(target=target,args=args,daemon=True).start()
     names=load_names()
     names_checked=time.monotonic()
     offsets={}
@@ -277,6 +426,7 @@ def run():
         if hits:
             health_ok=send(token,chat,message(hits,names))
             if health_ok:
+                register_signals(signal_db,hits,time.time())
                 history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"],episode=x.get("episode")) for x in hits)
                 save_alert_history(history)
                 sent={x["m"] for x in hits}
@@ -340,7 +490,29 @@ def selftest():
     sample=message([dict(hits[0],levels=lev)])
     assert all(x in sample for x in ("추천 매수가","1차 목표가","2차 목표가","손절가","추격 금지","모의 진입 조건 충족"))
     assert "대기" in message([dict(hits[0],levels=None)])
-    print("Notifier self-test OK")
+    with tempfile.TemporaryDirectory() as d:
+        db_path = Path(d)/"tracking.sqlite3"
+        db = tracking_db(db_path)
+        signal = dict(m="KRW-TEST",stage=2,at=100,levels=dict(entry=100,t1=103,t2=105,stop=98))
+        register_signals(db,[signal,signal,dict(signal,stage=1,at=99)],100)
+        advance_quote(db,"KRW-TEST",99,110)
+        advance_quote(db,"KRW-TEST",101,106)
+        advance_quote(db,"KRW-TEST",102,106)
+        assert [x[0] for x in db.execute("SELECT kind FROM notices ORDER BY rowid")]==["t1","t2"]
+        register_signals(db,[dict(signal,at=120)],120)
+        advance_quote(db,"KRW-TEST",121,103)
+        advance_quote(db,"KRW-TEST",122,97)
+        db.close()
+        db = tracking_db(db_path)
+        advance_quote(db,"KRW-TEST",123,110)
+        register_signals(db,[dict(signal,at=130)],130)
+        advance_quote(db,"KRW-TEST",3730,108)
+        expire_signals(db,3730)
+        expire_signals(db,3731)
+        assert db.execute("SELECT rebound_high FROM signals WHERE status='stopped'").fetchone()[0]==110
+        assert [x[0] for x in db.execute("SELECT kind FROM notices ORDER BY rowid")]==["t1","t2","t1","stop","expired"]
+        db.close()
+    print("Notifier and signal tracking self-test OK")
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
