@@ -30,6 +30,11 @@ def start(v, charts, now, ctx):
         if p["m"] in EXCLUDED_MARKETS:
             archive[key]=dict(p,excluded_at=now,exclusion_reason="user exclusion; no simulated exit")
             del s["active"][key]
+    market_archive=s.setdefault("market_only_archive",{})
+    for key,p in list(s["active"].items()):
+        if p["m"] in STABLE:
+            market_archive[key]=dict(p,archived_at=now,reason="stablecoin market context only")
+            del s["active"][key]
     raw=v.orderbooks(list(charts))
     quotes={}
     for m,b in raw.items():
@@ -49,7 +54,8 @@ def start(v, charts, now, ctx):
 
 def profile(r,f,b,ctx,pre,lev,usable):
     if not (r and f and b and usable(f)) or r["m"] in EXCLUDED_MARKETS: return []
-    # Stablecoins and market regime are recorded, not silently excluded from research.
+    # Preserve market observations; do not create return-target trials for stablecoins.
+    if r["m"] in STABLE: return []
     a=(r["cash"]>=1_000_000 and r["ratio"]>=.8 and -.03<=r["change"]<=.05
        and f["buy"]>=.50 and b["spread"]<=.008)
     base=not pre and lev is not None
