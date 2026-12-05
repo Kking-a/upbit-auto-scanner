@@ -115,6 +115,38 @@ def publish(s):
             raise RuntimeError("Upload HTTP "+str(r.status_code))
     print("Private sync OK | aggregate bytes="+str(len(payload)),flush=True)
 
+def heartbeat():
+    """Publish only a health timestamp to the designated private repository."""
+    now=time.time()
+    sf=ROOT/"supervisor-status.txt"
+    nf=ROOT/"notifier-health.txt"
+    summary=LIVE/("summary-"+datetime.now(timezone.utc).strftime("%Y%m%d")+".jsonl.gz")
+    try:
+        if not all(0<=now-p.stat().st_mtime<=90 for p in (sf,nf,summary)):
+            return
+        if "collector=running" not in sf.read_text(encoding="utf-8") or nf.read_text(encoding="utf-8")!="OK":
+            return
+    except OSError:
+        return
+    token=(keyring.get_password("UpbitResearch","github_sync_token") or "").strip()
+    if not token: return
+    headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"}
+    with requests.Session() as s:
+        s.headers.update(headers)
+        r=s.get(API,timeout=10,allow_redirects=False)
+        if r.status_code!=200: return
+        info=r.json()
+        if info.get("private") is not True or info.get("full_name","").lower()!="kking-a/upbit-pc-research": return
+        branch=info["default_branch"]
+        url=API+"/contents/pc_health.json"
+        r=s.get(url,params={"ref":branch},timeout=10,allow_redirects=False)
+        if r.status_code not in (200,404): return
+        payload={"version":1,"at":int(time.time())}
+        body={"message":"Update PC health timestamp","branch":branch,"content":base64.b64encode(json.dumps(payload).encode()).decode()}
+        if r.status_code==200: body["sha"]=r.json()["sha"]
+        r=s.put(url,json=body,timeout=15,allow_redirects=False)
+        if r.status_code not in (200,201): print("Health upload failed",flush=True)
+
 def write_status(value):
     ROOT.mkdir(parents=True,exist_ok=True)
     p=ROOT/"sync-status.txt"
@@ -144,7 +176,16 @@ if __name__=="__main__":
     if a.self_test:
         selftest()
     else:
+        next_sync=0
         while True:
+            if a.loop:
+                try:
+                    heartbeat()
+                except Exception:
+                    print("PC health update failed",flush=True)
+            if time.monotonic()<next_sync:
+                time.sleep(300)
+                continue
             try:
                 once()
             except Exception as e:
@@ -157,4 +198,5 @@ if __name__=="__main__":
                 if not a.loop:
                     raise SystemExit(1) from None
             if not a.loop: break
-            time.sleep(1800)
+            next_sync=time.monotonic()+1800
+            time.sleep(300)
