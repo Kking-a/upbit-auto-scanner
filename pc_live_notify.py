@@ -316,6 +316,51 @@ def expire_signals(db, now):
                    (now-REBOUND_WINDOW,))
 
 
+V20_FEED = "https://raw.githubusercontent.com/Kking-a/upbit-auto-scanner/main/research/v20-tracking.json"
+
+
+def import_v20(db, rows, now):
+    import re
+    if not isinstance(rows,list):
+        raise ValueError("Invalid V20 feed")
+    for r in rows:
+        if not isinstance(r,dict):
+            continue
+        m, at, levels = r.get("m"), r.get("at"), r.get("levels")
+        if not isinstance(m,str) or not re.fullmatch(r"KRW-[A-Z0-9]+",m):
+            continue
+        if not finite(at) or not 0 <= now-at < SIGNAL_LIFETIME:
+            continue
+        if not isinstance(levels,dict) or not all(finite(levels.get(k)) for k in ("stop","entry","t1","t2")):
+            continue
+        if not 0 < levels["stop"] < levels["entry"] < levels["t1"] < levels["t2"]:
+            continue
+        if not isinstance(r.get("id"),str) or not r["id"].startswith(m+":"):
+            continue
+        with db:
+            db.execute("""INSERT OR IGNORE INTO signals
+                (id,market,started,entry,t1,t2,stop) VALUES(?,?,?,?,?,?,?)""",
+                ("V20:"+r["id"],m,at,levels["entry"],levels["t1"],levels["t2"],levels["stop"]))
+
+
+def follow_v20(path):
+    db = tracking_db(path)
+    session = requests.Session()
+    while True:
+        try:
+            response = session.get(V20_FEED,params={"poll":int(time.time()//15)},timeout=8)
+            response.raise_for_status()
+            import_v20(db,response.json(),time.time())
+            state="OK"
+        except (requests.RequestException,ValueError,OSError) as exc:
+            state=type(exc).__name__
+        try:
+            path.with_name("v20-tracking-health.txt").write_text(state,encoding="utf-8")
+        except OSError:
+            pass
+        time.sleep(15)
+
+
 def watch_quotes(path):
     from websockets.sync.client import connect
     db = tracking_db(path)
@@ -364,7 +409,8 @@ def deliver_notices(path,token,chat):
         if row is None:
             time.sleep(.5)
             continue
-        msg = f"[모의 추적] {row['market']} | {labels[row['kind']]}\n추천 시각 {datetime.fromtimestamp(row['started']):%m-%d %H:%M:%S} · 기준가 {row['entry']:g}원"
+        source = "V20" if row["signal"].startswith("V20:") else "PC"
+        msg = f"[{source} 모의 추적] {row['market']} | {labels[row['kind']]}\n추천 시각 {datetime.fromtimestamp(row['started']):%m-%d %H:%M:%S} · 기준가 {row['entry']:g}원"
         if row["price"] is not None:
             msg += f"\n설정가 {row[row['kind']]:g}원 · 관측 매수 1호가 {row['price']:g}원"
         if send(token,chat,msg):
@@ -389,7 +435,7 @@ def run():
     health_written=0
     db_path = ROOT.parent/"pc-signal-tracking-v1.sqlite3"
     signal_db = tracking_db(db_path)
-    for target, args in ((watch_quotes,(db_path,)),(deliver_notices,(db_path,token,chat))):
+    for target, args in ((follow_v20,(db_path,)),(watch_quotes,(db_path,)),(deliver_notices,(db_path,token,chat))):
         threading.Thread(target=target,args=args,daemon=True).start()
     names=load_names()
     names_checked=time.monotonic()
@@ -512,7 +558,16 @@ def selftest():
         assert db.execute("SELECT rebound_high FROM signals WHERE status='stopped'").fetchone()[0]==110
         assert [x[0] for x in db.execute("SELECT kind FROM notices ORDER BY rowid")]==["t1","t2","t1","stop","expired"]
         db.close()
-    print("Notifier and signal tracking self-test OK")
+    with tempfile.TemporaryDirectory() as d:
+        db = tracking_db(Path(d)/"v20.sqlite3")
+        rec = dict(id="KRW-TEST:123",m="KRW-TEST",at=100,levels=signal["levels"])
+        import_v20(db,[rec,rec,dict(rec,id="KRW-TEST:old",at=-4000)],101)
+        register_signals(db,[signal],100)
+        advance_quote(db,"KRW-TEST",102,106)
+        assert db.execute("SELECT count(*) FROM signals").fetchone()[0]==2
+        assert db.execute("SELECT count(*) FROM notices WHERE signal LIKE 'V20:%'").fetchone()[0]==2
+        db.close()
+    print("Notifier and V20 signal tracking self-test OK")
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
