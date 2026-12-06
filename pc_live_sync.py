@@ -12,7 +12,7 @@ from pathlib import Path
 
 import keyring
 import requests
-from pc_live_notify import read_members
+from pc_live_notify import read_members, POST_STOP_HORIZONS, EXCLUDED, net
 
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"UpbitResearch"
 LIVE=ROOT/"live"
@@ -106,6 +106,52 @@ def refresh(s):
     os.replace(temp,STATE)
     return s
 
+def signal_research(path):
+    # Read only local tracking data; export aggregate counts, never raw quotes or IDs.
+    if not path.exists():
+        return {"status":"no_tracking_database"}
+    import sqlite3
+    from collections import defaultdict
+    result={"status":"ok","groups":{},"post_stop":{}}
+    try:
+        with sqlite3.connect(str(path),timeout=15) as db:
+            db.row_factory=sqlite3.Row
+            cutoff=time.time()-7*86400
+            rows=db.execute("""SELECT s.*,e.features,p.min_bid,p.max_bid,p.first_rehit,p.second_rehit
+                FROM signals s LEFT JOIN entry_context e ON s.id=e.signal
+                LEFT JOIN post_stop_summary p ON s.id=p.signal WHERE s.started>=?""",(cutoff,)).fetchall()
+            for row in rows:
+                if row["market"] in EXCLUDED: continue
+                source="V20" if row["id"].startswith("V20:") else "PC"
+                outcome=("stop" if row["stopped_at"] is not None else "t2" if row["status"]=="complete"
+                         else "t1_only" if row["first_hit"] else row["status"])
+                bucket=datetime.fromtimestamp(row["started"],timezone.utc).strftime("%Y%m%d-%H")
+                for key in (source+":"+outcome,source+":"+bucket+":"+outcome):
+                    g=result["groups"].setdefault(key,{"n":0,"first_hit":0,"features":{}})
+                    g["n"]+=1; g["first_hit"]+=int(bool(row["first_hit"]))
+                    if row["features"]:
+                        for k,v in json.loads(row["features"]).items():
+                            if type(v) in (int,float) and math.isfinite(v):
+                                a=g["features"].setdefault(k,{"n":0,"sum":0.0})
+                                a["n"]+=1; a["sum"]+=v
+                if row["stopped_at"] is None: continue
+                g=result["post_stop"].setdefault(source,{"n":0,"observed":0,"t1_rehit":0,"t2_rehit":0,
+                    "min_from_stop_sum":0.0,"max_from_stop_sum":0.0,"horizons":{}})
+                g["n"]+=1
+                if row["min_bid"] is not None and row["stopped_price"]>0:
+                    g["observed"]+=1
+                    g["min_from_stop_sum"]+=row["min_bid"]/row["stopped_price"]-1
+                    g["max_from_stop_sum"]+=row["max_bid"]/row["stopped_price"]-1
+                    g["t1_rehit"]+=int(row["first_rehit"] is not None)
+                    g["t2_rehit"]+=int(row["second_rehit"] is not None)
+                for h,at,bid in db.execute("SELECT horizon,at,bid FROM post_stop_checkpoints WHERE signal=?",(row["id"],)):
+                    a=g["horizons"].setdefault(str(h),{"n":0,"missing":0,"net_sum":0.0})
+                    if bid is None: a["missing"]+=1
+                    else: a["n"]+=1; a["net_sum"]+=net(row["entry"],bid)
+    except sqlite3.Error:
+        return {"status":"tracking_database_unavailable_or_not_migrated"}
+    return result
+
 def publish(s):
     token=(keyring.get_password("UpbitResearch","github_sync_token") or "").strip()
     if not token:
@@ -126,7 +172,7 @@ def publish(s):
             raise RuntimeError("File check HTTP "+str(r.status_code))
         data={"version":"pc-aggregate-v1","updated_utc":datetime.now(timezone.utc).isoformat(),
               "note":"UTC file days; stablecoins excluded from return aggregates, raw local market summaries retained; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible. Shock audit compares earlier features by horizon and direction; overlapping windows and different sampling rates mean group counts are not calibrated probabilities. Depth changes are proxies, not proof of executed wall consumption.",
-              "days":s["days"]}
+              "days":s["days"],"signal_research":signal_research(ROOT/"pc-signal-tracking-v1.sqlite3")}
         payload=json.dumps(data,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()
         if len(payload)>1_000_000:
             raise RuntimeError("Aggregate upload size exceeds limit")
@@ -196,6 +242,16 @@ def selftest():
     a=s["days"]["20261205"]["shock_audit"]["300:up"]
     assert a["n"]==1 and a["up10"]==1 and a["labels"]["prebreakout_flow"]==1
     assert a["features"]["300"]["values"]["buy"]["sum"]==.7
+    import tempfile
+    from pc_live_notify import tracking_db,register_signals,advance_quote
+    with tempfile.TemporaryDirectory() as d:
+        path=Path(d)/"tracking.sqlite3"; db=tracking_db(path); now=time.time()
+        register_signals(db,[dict(m="KRW-TEST",stage=2,at=now,levels=dict(entry=100,t1=103,t2=105,stop=98),entry_features={"buy":.7})],now)
+        advance_quote(db,"KRW-TEST",now+1,97); advance_quote(db,"KRW-TEST",now+301,106)
+        db.close(); report=signal_research(path)
+        assert report["groups"]["PC:stop"]["features"]["buy"]["n"]==1
+        assert report["post_stop"]["PC"]["t2_rehit"]==1
+        assert report["post_stop"]["PC"]["horizons"]["300"]["n"]==1
     print("Sync self-test OK")
 
 if __name__=="__main__":
