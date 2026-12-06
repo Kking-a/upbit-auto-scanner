@@ -117,7 +117,7 @@ def signal_research(path):
         with sqlite3.connect(str(path),timeout=15) as db:
             db.row_factory=sqlite3.Row
             cutoff=time.time()-7*86400
-            rows=db.execute("""SELECT s.*,e.features,p.min_bid,p.max_bid,p.first_rehit,p.second_rehit
+            rows=db.execute("""SELECT s.*,e.features,p.min_bid,p.max_bid,p.last_at AS post_stop_last_at,p.first_rehit,p.second_rehit
                 FROM signals s LEFT JOIN entry_context e ON s.id=e.signal
                 LEFT JOIN post_stop_summary p ON s.id=p.signal WHERE s.started>=?""",(cutoff,)).fetchall()
             for row in rows:
@@ -138,7 +138,8 @@ def signal_research(path):
                 g=result["post_stop"].setdefault(source,{"n":0,"observed":0,"t1_rehit":0,"t2_rehit":0,
                     "min_from_stop_sum":0.0,"max_from_stop_sum":0.0,"horizons":{}})
                 g["n"]+=1
-                if row["min_bid"] is not None and row["stopped_price"]>0:
+                if (row["min_bid"] is not None and row["stopped_price"]>0
+                    and row["post_stop_last_at"]>row["stopped_at"]):
                     g["observed"]+=1
                     g["min_from_stop_sum"]+=row["min_bid"]/row["stopped_price"]-1
                     g["max_from_stop_sum"]+=row["max_bid"]/row["stopped_price"]-1
