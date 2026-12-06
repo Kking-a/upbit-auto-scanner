@@ -102,7 +102,106 @@ def test_entry_risk_experiment():
     assert not entry_risk_experiment({"m":"KRW-USDT"},f,b,ctx,101)["quality_pass"]
     assert not entry_risk_experiment(r,dict(f,buy=.4),b,ctx,101)["quality_pass"]
     test_early_features()
+    test_post_stop_research()
+    test_entry_groups()
 
+
+# Frozen entry-time tags. A remains the unmodified reference. No new trades.
+def entry_groups(r,f,b,ctx,now):
+    risk=entry_risk_experiment(r,f,b,ctx,now)
+    px=b.get("ask"); support=r.get("support")
+    distance=px/support-1 if all(isinstance(x,(int,float)) and math.isfinite(x) and x>0 for x in (px,support)) else None
+    low_pass=bool(risk["quality_pass"] and distance is not None and 0<=distance<=.025
+                  and r.get("rising") and r.get("obv",0)>0 and -.005<=r.get("change",1)<=.02)
+    return {"version":"matched-entry-v1","A":True,"B":risk["market_pass"],"C":low_pass,
+            "D":risk["market_pass"] and low_pass,"risk":risk,"low_distance":distance}
+
+def test_entry_groups():
+    r={"m":"KRW-TEST","support":99,"rising":True,"obv":.2,"change":.01}
+    f={"buy":.7,"net":.4,"partial":False}
+    b={"at":100,"ask":100,"spread":.001}
+    ctx={"regime":"혼조","trends":{"KRW-BTC":[0,0,0],"KRW-ETH":[0,0,0]}}
+    assert all(entry_groups(r,f,b,ctx,101)[k] for k in "ABCD")
+    assert not entry_groups(dict(r,support=90),f,b,ctx,101)["C"]
+    assert not entry_groups(r,f,b,dict(ctx,regime="하락"),101)["B"]
+
+# Separate daily, keyed files: no duplicated cases after restart, no new API calls.
+STOP_HORIZONS=(300,900,1800,3600,14400,86400,172800)
+STOP_WINDOW=STOP_HORIZONS[-1]
+STOP_TOLERANCE=300
+
+def post_stop_research(trades,quotes,now):
+    ROOT.mkdir(exist_ok=True)
+    days={}
+    for delta in (0,1,2,3):
+        day=datetime.fromtimestamp(now-delta*86400,timezone.utc).strftime("%Y%m%d")
+        path=ROOT/("post-stop-"+day+".json")
+        if path.exists(): days[day]=json.loads(path.read_text(encoding="utf-8"))
+    dirty=set()
+    for t in trades:
+        m=t.get("market"); stop_at=t.get("exited_at")
+        if m in EXCLUDED_MARKETS or m in STABLE or not isinstance(m,str): continue
+        if not isinstance(stop_at,(int,float)) or not 0<=now-stop_at<=STOP_WINDOW+STOP_TOLERANCE: continue
+        if not str(t.get("exit_reason","")).startswith("손절 기준 도달"): continue
+        if not all(isinstance(t.get(k),(int,float)) and math.isfinite(t[k]) and t[k]>0 for k in ("entry","exit_bid","t1","t2")): continue
+        day=datetime.fromtimestamp(stop_at,timezone.utc).strftime("%Y%m%d")
+        key=t.get("pair_id") or f"{m}:{t.get('entered_at')}:{stop_at}"
+        entries=days.setdefault(day,{})
+        if key not in entries:
+            entries[key]={"id":key,"market":m,"stopped_at":stop_at,"entry":t["entry"],
+                "stop_bid":t["exit_bid"],"t1":t["t1"],"t2":t["t2"],"original_net":t.get("net_return"),
+                "entry_regime":t.get("market_regime"),"entry_chart":t.get("chart"),"entry_flow":t.get("flow"),
+                "entry_groups":t.get("entry_groups"),"exit_regime":t.get("exit_market_regime"),
+                "min_bid":t["exit_bid"],"max_bid":t["exit_bid"],"last_at":stop_at,
+                "observations":0,"first_rehit":None,"second_rehit":None,"checkpoints":{}}
+            dirty.add(day)
+    for day,entries in days.items():
+        for p in entries.values():
+            if p.get("complete") or p["market"] in EXCLUDED_MARKETS or p["market"] in STABLE: continue
+            t0=p["stopped_at"]; q=quotes.get(p["market"])
+            if q:
+                at=q.get("at",0); bid=q.get("bid",0)
+                if (isinstance(at,(int,float)) and isinstance(bid,(int,float)) and math.isfinite(bid) and bid>0
+                    and 0<=now-at<=45 and at>p["last_at"] and at<=t0+STOP_WINDOW+STOP_TOLERANCE):
+                    elapsed=at-t0
+                    p["last_at"]=at; p["observations"]+=1; dirty.add(day)
+                    if elapsed<=STOP_WINDOW:
+                        p["min_bid"]=min(p["min_bid"],bid); p["max_bid"]=max(p["max_bid"],bid)
+                        if bid>=p["t1"] and p["first_rehit"] is None: p["first_rehit"]=at
+                        if bid>=p["t2"] and p["second_rehit"] is None: p["second_rehit"]=at
+                    for h in STOP_HORIZONS:
+                        if elapsed>=h and str(h) not in p["checkpoints"]:
+                            p["checkpoints"][str(h)]=({"at":at,"bid":bid,"actual_seconds":elapsed,
+                                "net_from_entry":net(p["entry"],bid)} if elapsed-h<=STOP_TOLERANCE else None)
+            for h in STOP_HORIZONS:
+                if now>t0+h+STOP_TOLERANCE and str(h) not in p["checkpoints"]:
+                    p["checkpoints"][str(h)]=None; dirty.add(day)
+            if now>t0+STOP_WINDOW+STOP_TOLERANCE:
+                p["complete"]=True; dirty.add(day)
+    for day in dirty:
+        path=ROOT/("post-stop-"+day+".json"); tmp=path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(days[day],ensure_ascii=False,allow_nan=False,separators=(",",":")),encoding="utf-8")
+        tmp.replace(path)
+
+def test_post_stop_research():
+    import tempfile
+    global ROOT
+    previous=ROOT
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            ROOT=Path(d)
+            t={"market":"KRW-TEST","entered_at":50,"exited_at":100,"entry":100,"exit_bid":97,
+               "t1":103,"t2":105,"exit_reason":"손절 기준 도달","pair_id":"test"}
+            post_stop_research([t,t,dict(t,market="KRW-BTT",pair_id="excluded")],{"KRW-TEST":{"at":400,"bid":106}},400)
+            post_stop_research([t],{"KRW-TEST":{"at":1000,"bid":90}},1000)
+            post_stop_research([t],{},100+STOP_WINDOW+STOP_TOLERANCE+1)
+            rows=json.loads(next(ROOT.glob("post-stop-*.json")).read_text())
+            assert len(rows)==1 and rows["test"]["first_rehit"]==400
+            assert rows["test"]["second_rehit"]==400 and rows["test"]["min_bid"]==90
+            assert rows["test"]["checkpoints"]["300"]["bid"]==106
+            assert rows["test"]["checkpoints"]["172800"] is None and rows["test"]["complete"]
+    finally:
+        ROOT=previous
 
 # Research only: compare pre-breakout hypotheses against all eligible controls.
 EARLY_VERSION="early-reversal-v1"
@@ -275,6 +374,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
                 "features":{"ratio":r["ratio"],"change":r["change"],"buy":f["buy"],"obv":r["obv"],"spread":b["spread"]}}
             if p=="B_original_signal":
                 s["active"][record_id]["entry_risk_experiment"]=entry_risk_experiment(r,f,b,ctx,time.time())
+                s["active"][record_id]["entry_groups"]=entry_groups(r,f,b,ctx,time.time())
     append("signals",records,time.time())
     shock_study(s,quotes,charts,observations,ctx,time.time(),usable)
 
