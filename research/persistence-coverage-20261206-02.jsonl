@@ -1,0 +1,1 @@
+{"at":1796525610.1183357,"version":"persistence-v1","breadth":{"eligible":281,"observed":256,"up":144,"down":33,"flat":79,"down_share":0.12890625,"coverage":0.9110320284697508},"counts":{},"note":"overlapping endpoint observations, not target-first trades; missing flow not negative; sparse samples not continuous buying"}
