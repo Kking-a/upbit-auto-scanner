@@ -1,0 +1,45 @@
+name: Legacy V17 V18 paper comparison
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: legacy-paper-research
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install requests numpy pandas
+      - name: Validate syntax
+        run: python -m py_compile scanner.py v18.py legacy_strategy_runner.py research_v1.py indicator_research.py
+      - name: Run legacy paper engines silently
+        run: python legacy_strategy_runner.py
+      - name: Persist isolated paper records
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in legacy_strategy_state.json legacy_strategy_status.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "Update legacy V17 V18 paper comparison"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main || exit 1
+              if git push origin HEAD:main; then exit 0; fi
+              sleep 5
+            done
+            exit 1
+          fi
