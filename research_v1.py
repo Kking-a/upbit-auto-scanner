@@ -1,5 +1,7 @@
 """Independent paper-only research; no orders, no Telegram messages."""
 import json, math, time
+import statistics as st
+import indicator_research as ind
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -41,7 +43,8 @@ def start(v, charts, now, ctx):
         try:
             a,d,spread,*_=v.bookinfo(b)
             if math.isfinite(a) and math.isfinite(d) and 0<d<=a:
-                quotes[m]={"ask":a,"bid":d,"spread":spread,"at":float(b["timestamp"])/1000}
+                quotes[m]={"ask":a,"bid":d,"spread":spread,"at":float(b["timestamp"])/1000,
+                    "bid_size":b["orderbook_units"][0].get("bid_size"),"ask_size":b["orderbook_units"][0].get("ask_size")}
         except Exception: pass
     # All eligible market chart snapshots, including precheck failures.
     rows=[]
@@ -306,11 +309,30 @@ def test_persistence_study():
 # Independent event study: no entry filter, no recommendation, no extra API requests.
 # Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
 SHOCK_HORIZONS={5:150,15:240,30:300,60:300}
+def market_median(charts):
+    values=[r.get("change") for m,(r,_) in charts.items() if m not in EXCLUDED_MARKETS|STABLE and r and ind.number(r.get("change"))]
+    n=len(set(charts)-EXCLUDED_MARKETS-STABLE)
+    return st.median(values) if n and len(values)>=.70*n else None
+
+def research_indicators(r,f,q,prior,median):
+    out=dict((r or {}).get("indicators",{}))
+    if f and not f.get("partial",True): out.update(f.get("indicators",{}))
+    if r and ind.number(r.get("change")) and median is not None:
+        out["relative_strength"]=r["change"]-median
+    if q:
+        at=q.get("book_at",q.get("at",0))
+        previous=[p for p in prior if 0<at-p.get("book_at",p["at"])<=420]
+        if previous:
+            val=ind.sampled_ofi(previous[-1],q)
+            if val is not None: out["ofi_norm"]=val
+    return out
+
 def shock_study(s,quotes,charts,observations,ctx,now,usable):
     # Keep the rolling observation cache separate from the main paper ledger.
     cache=ROOT/"shock_history.json"
     history=json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else s.pop("shock_history",{})
-    events=[]; counts={}; early_counts={}; early_outcomes=[]; persistence_counts={}
+    events=[]; counts={}; early_counts={}; early_outcomes=[]; persistence_counts={}; indicator_counts={}
+    median=market_median(charts)
     breadth=breadth_snapshot(quotes,history,charts,now)
     old_breadth=s.get('persistence_breadth')
     if old_breadth and not 120<=now-old_breadth.get('at',0)<=900: old_breadth=None
@@ -334,6 +356,9 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
             "flow":f,"flow_usable":bool(usable(f)),"regime":ctx["regime"],"trends":ctx.get("trends",{})}
         prior=[p for p in history.get(m,[]) if 0<at-p["at"]<=3900]
         if history.get(m) and at<=history[m][-1]["at"]: continue
+        current.update(book_at=q.get("book_at",at),bid_size=q.get("bid_size"),ask_size=q.get("ask_size"))
+        current["indicators"]=research_indicators(r,f,q,prior,median)
+        current["indicator_flags"]=ind.flags(current["indicators"])
         current["early_reversal"]=early_features(current,prior)
         current["persistence"]=persistence_features(current,prior,breadth,old_breadth)
         for h,tolerance in SHOCK_HORIZONS.items():
@@ -372,6 +397,12 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
                     key=f"{h}:{label}:{flag}"
                     z=persistence_counts.setdefault(key,{"n":0,"positive":0,"up3":0,"down3":0,"sum_net":0.0})
                     z["n"]+=1; z["positive"]+=int(value>0); z["up3"]+=int(value>=.03); z["down3"]+=int(value<=-.03); z["sum_net"]+=value
+            if "indicator_flags" in base:
+                value=net(base["ask"],bid)
+                for name,flag in {"all":True,**base["indicator_flags"]}.items():
+                    key=f"{h}:{name}:{flag}"
+                    z=indicator_counts.setdefault(key,{"n":0,"positive":0,"up3":0,"up5":0,"down3":0,"sum_net":0.0})
+                    z["n"]+=1; z["positive"]+=int(value>0); z["up3"]+=int(value>=.03); z["up5"]+=int(value>=.05); z["down3"]+=int(value<=-.03); z["sum_net"]+=value
             if abs(move)>=.03:
                 events.append({"m":m,"at":at,"horizon_minutes":h,"actual_minutes":(at-base["at"])/60,
                     "move_mid":move,"net_ask_to_bid":net(base["ask"],bid),
@@ -388,6 +419,8 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
         "note":"overlapping quote snapshots; hypothetical fee-adjusted outcomes, not actual trades or independent samples; labels can overlap"}],now)
     append("persistence-coverage",[{"at":now,"version":PERSIST_VERSION,"breadth":breadth,"counts":persistence_counts,
         "note":"overlapping endpoint observations, not target-first trades; missing flow not negative; sparse samples not continuous buying"}],now)
+    append("indicator-coverage",[{"at":now,"version":ind.VERSION,"counts":indicator_counts,
+        "note":"5m completed bars, sampled best-quote OFI, trade-volume price bins, market median 30m; endpoints not target-first; true/false/missing counted separately"}],now)
     append("shock-events",events,now)
     append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
         "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
@@ -418,12 +451,14 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         try:
             f=flow_sample(m,v.utcnow())
             rb=v.orderbooks([m])[m]; a,d,spread,*_=v.bookinfo(rb)
-            b={"ask":a,"bid":d,"spread":spread,"at":float(rb["timestamp"])/1000}
+            b={"ask":a,"bid":d,"spread":spread,"at":float(rb["timestamp"])/1000,
+                "bid_size":rb["orderbook_units"][0].get("bid_size"),"ask_size":rb["orderbook_units"][0].get("ask_size")}
             lev,why=assess(r,f,b,ctx)
             observations[m]=(f,b,lev,why)
         except Exception:
             observations[m]=(None,None,None,"research_lookup_failed")
     records=[]
+    median=market_median(charts)
     for m,(f,b,lev,why) in observations.items():
         r,pre=charts[m]
         if not r: continue
@@ -431,7 +466,9 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         at=b.get("at",0) if b else time.time()
         valid=bool(b and 0<=time.time()-at<=600)
         profiles=profile(r,f,b,ctx,pre,lev,usable) if valid else []
+        indicator_values=research_indicators(r,f,b,history.get(m,[]),median) if valid else {}
         records.append({"at":at,"m":m,"regime":ctx["regime"],"chart":r,"flow":f,"quote":b,
+            "indicators":indicator_values,"indicator_flags":ind.flags(indicator_values),
             "precheck":pre,"assessment":why,"profiles":profiles,"stable":m in STABLE})
         # Identical exit rules isolate entry quality across profiles.
         for p in profiles:
@@ -447,6 +484,11 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
             if p=="B_original_signal":
                 s["active"][record_id]["entry_risk_experiment"]=entry_risk_experiment(r,f,b,ctx,time.time())
                 s["active"][record_id]["entry_groups"]=entry_groups(r,f,b,ctx,time.time())
+                trial=s["active"][record_id]
+                trial["indicators"]=indicator_values; trial["indicator_flags"]=ind.flags(indicator_values)
+                atr=indicator_values.get("atr_pct")
+                if ind.number(atr) and atr>0:
+                    trial["atr_trial"]={"stop_net":-max(.01,min(.04,1.5*atr)),"exit":None}
     append("signals",records,time.time())
     shock_study(s,quotes,charts,observations,ctx,time.time(),usable)
 
@@ -467,6 +509,9 @@ def advance(s,quotes,now):
             if value>=.03 and p["first"] is None:p["first"]=t
             if value>=.05 and p["second"] is None:p["second"]=t
             if value<=-.02 and p["stop"] is None:p["stop"]=t
+            atr=p.get("atr_trial")
+            if atr and atr["exit"] is None and (value<=atr["stop_net"] or value>=.05 or elapsed>=2880):
+                atr["exit"]={"at":t,"net":value,"reason":"stop" if value<=atr["stop_net"] else "target2" if value>=.05 else "48h"}
             if p["exit"] is None:
                 if value<=-.02 or value>=.05 or elapsed>=2880:
                     p["exit"]={"at":t,"net":value,"reason":"stop" if value<=-.02 else "target2" if value>=.05 else "48h"}
