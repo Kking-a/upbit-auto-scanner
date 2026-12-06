@@ -176,7 +176,8 @@ def entry_record(m,r,f,b,ctx,lev,ts):
         upper=lev['upper'],fee_per_side=FEE5,spread=b['spread'],initial_bid=b['bid'],
         chart={k:r[k] for k in ('px','support','ratio','change','vwap','obv','rising','cash','real','range4')},
         flow={k:f[k] for k in ('n','buy','cvd','net','large','repeat','partial','absorb','span')},
-        observed_max_bid=b['bid'],observed_min_bid=b['bid'],observations=1,last_observed_at=ts)
+        observed_max_bid=b['bid'],observed_min_bid=b['bid'],observations=1,last_observed_at=ts,
+        entry_groups=research.entry_groups(r,f,b,ctx,ts))
 
 def observe_trade(p,bid,f,now):
     a=p.setdefault('audit',dict(version='legacy-partial',entered_at=p['time'],entry=p['entry'],
@@ -767,6 +768,7 @@ def scan(tracking_receipts=None):
     try:
         rs,quotes=research.start(v,charts,time.time(),ctx)
         research.advance(rs,quotes,time.time())
+        research.post_stop_research(log['trades'],quotes,time.time())
         research.sample(rs,quotes,charts,observations,ctx,v,flow_sample,assess,usable_flow)
         research.save(rs)
         print('Research active:',len(rs['active']))
