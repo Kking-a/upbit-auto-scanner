@@ -25,7 +25,10 @@ LABELS={
 CHUNK=8*1024*1024
 MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 EXCLUDED={"KRW-BTT","KRW-THETA","KRW-SNT"} | MARKET_ONLY
-EARLY_LABELS={"buy_flow_reversal","early_volume_turn"}
+EARLY_LABELS={"buy_flow_reversal","early_volume_turn","prebreakout_flow",
+              "prebreakout_depth","prebreakout_compression","persistent_buy_flow"}
+# Provisional research thresholds; no claim of an empirically calibrated edge.
+ENTRY_MAX={"1":.01,"3":.015,"5":.02,"15":.03,"30":.05}
 MAX_AGE=30
 COOLDOWN=6*3600
 HOURLY_CAP=4
@@ -113,6 +116,16 @@ def paper_levels(ask,bid,ceiling,support):
         return None
     return dict(entry=ask,upper=hi,stop=stop,t1=t1,t2=t2)
 
+def early_entry_ok(record,ask,mid):
+    trend=record.get("entry_trend") or {}
+    if not finite(mid) or mid<=0 or not finite(ask) or ask<mid: return False
+    # Include the executable ask rather than only the midpoint.
+    for key,limit in ENTRY_MAX.items():
+        x=trend.get(key)
+        if not finite(x) or (1+x)*ask/mid-1>limit+1e-9: return False
+    distance=trend.get("low5_distance")
+    return finite(distance) and (1+distance)*ask/mid-1<=.02+1e-9
+
 def select(records,now):
     """Research-only early observations, never raw shock or sell signals."""
     selected=[]
@@ -124,13 +137,15 @@ def select(records,now):
             labels=set(r.get("labels",[]))
             if labels & {"down3_short_window","sell_pressure_resilience_proxy"}: continue
             episodes=set(r.get("entry_episodes",[])) & {"early_entry_ready","breakout_continuation"}
-            breakout="breakout_continuation" in episodes
+            # Keep raw breakout observations and outcomes in the collector, not buy alerts.
+            if "breakout_continuation" in episodes or "up3_short_window" in labels: continue
+            breakout=False
             if not labels & EARLY_LABELS and not episodes: continue
             ask,bid,spread=q["ask"],q["bid"],q["spread"]
             buy,old,ratio,move,low=(r.get(k) for k in ("recent_buy","previous_buy","cash_ratio","move","low_proxy"))
             if not all(finite(x) for x in (ask,bid,spread,buy,move,low)): continue
             if not (0<low<=ask and 0<bid<=ask and 0<=spread<=.004 and .55<=buy<=1 and -.003<=move<=.025): continue
-            if not breakout and (ask/low>1.025 or move>.02 or "up3_short_window" in labels): continue
+            if ask/low>1.02 or move>.01 or not early_entry_ok(r,ask,q.get("mid",(ask+bid)/2)): continue
             if not 0<=now-q["at"]<=MAX_AGE: continue
             reversal=finite(old) and 0<=old<=1 and buy-old>=.15
             volume=finite(ratio) and ratio>=1.5
@@ -154,7 +169,8 @@ def select(records,now):
                 episode=r.get("id") if episodes and stage==2 else None,breakout=breakout,
                 entry_features={"buy":buy,"previous_buy":old if finite(old) else None,
                     "cash_ratio":ratio if finite(ratio) else None,"move":move,"spread":spread,
-                    "low_distance":ask/low-1,"breakout":breakout}))
+                    "low_distance":ask/low-1,"breakout":breakout,
+                    "entry_trend":r.get("entry_trend"),"entry_gate":"early_v1"}))
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
 
@@ -539,7 +555,8 @@ def selftest():
     import tempfile
     row={"records":[{"kind":"observation","m":"KRW-TEST","at":100,
          "labels":["buy_flow_reversal","early_volume_turn"],"quote":{"ask":100,"bid":99.8,"spread":.002,"at":100},
-         "move":.01,"recent_buy":.65,"previous_buy":.40,"cash_ratio":2,"low_proxy":99}]}
+         "move":.005,"recent_buy":.65,"previous_buy":.40,"cash_ratio":2,"low_proxy":99,
+         "entry_trend":{"1":.005,"3":.008,"5":.009,"15":.01,"30":.015,"low5_distance":.01}}]}
     payload=gzip.compress((json.dumps(row)+"\n").encode())
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"test.gz"
@@ -570,8 +587,11 @@ def selftest():
     assert eligible(select([renewed],101),[older],101)[0]["upgrade"]
     assert not eligible(select([renewed],101),[dict(older,episode="new")],101)
     surge=dict(base,id="break",labels=["breakout_continuation"],entry_episodes=["breakout_continuation"],recent_buy=.75,cash_ratio=2.5,breakout_move=.06,recent_support=99,low_proxy=94)
-    assert select([surge],101)[0]["breakout"]
+    assert not select([surge],101)
     assert not select([dict(surge,recent_support=95)],101)
+    assert not select([dict(base,entry_trend=dict(base["entry_trend"],**{"15":.05}))],101)
+    assert not select([dict(base,entry_trend={})],101)
+    assert not select([dict(base,entry_trend=dict(base["entry_trend"],**{"low5_distance":.03}))],101)
     lev=paper_levels(100,99.8,100.5,99.5)
     assert lev and lev["upper"]>=100 and net(100,lev["t1"])>=.03 and net(100,lev["t2"])>=.05
     assert paper_levels(100,99.8,100.5,94) is None

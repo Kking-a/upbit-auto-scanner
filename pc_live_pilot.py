@@ -178,6 +178,21 @@ def window_features(history,now,seconds):
         large_buy_n=total(current,"large_buy_n"),large_sell_n=total(current,"large_sell_n"),
         trades=total(current,"n"),spread=current[-1]["spread"],**depth,**extra)
 
+def entry_trend(history, now, mid):
+    """As-of quote changes; never substitute missing long-window history."""
+    result={}
+    for minutes in (1,3,5,15,30):
+        seconds=minutes*60
+        candidates=[x for x in history if abs(now-x["at"]-seconds)<=15]
+        if candidates:
+            old=min(candidates,key=lambda x:abs(now-x["at"]-seconds))
+            if positive(old.get("mid")):
+                result[str(minutes)]=mid/old["mid"]-1
+    recent=[x["mid"] for x in history if 0<=now-x["at"]<=300 and positive(x.get("mid"))]
+    if len(recent)>=24:
+        result["low5_distance"]=mid/min(recent)-1
+    return result
+
 def prebreakout_labels(features):
     f=features.get("300") or {}; slow=features.get("900") or {}
     if not (positive(f.get("cash_ratio")) and positive(f.get("buy")) and f.get("cash",0)>=3_000_000
@@ -317,7 +332,10 @@ class Study:
                 move = mid/recent[0]["mid"]-1
                 low = min(x["mid"] for x in recent+older)
                 near = mid/low-1 <= .025
-                labels = []
+                trend=entry_trend(self.pre_shock.hist[m],end,mid)
+                # Earlier accumulation hypotheses are retained alongside the original labels.
+                labels = [x for x in pre_labels if x in ("prebreakout_flow","prebreakout_depth",
+                          "prebreakout_compression","persistent_buy_flow")]
                 if new_buy is not None and old_buy is not None and now_cash>=100000 and sum(x["n"] for x in recent)>=10:
                     if near and move>=-.003 and new_buy>=.5 and new_buy-old_buy>=.15:
                         labels.append("buy_flow_reversal")
@@ -367,7 +385,8 @@ class Study:
                     records.append({"kind":"observation","id":key,"m":m,"at":end,"labels":labels,
                         "quote":q,"recent_buy":new_buy,"previous_buy":old_buy,"cash_ratio":volume_ratio,
                         "move":move,"low_proxy":low,"context":recent+older,
-                        "entry_episodes":entry_episodes,"recent_support":recent_low,"breakout_move":mid/base-1})
+                        "entry_episodes":entry_episodes,"recent_support":recent_low,"breakout_move":mid/base-1,
+                        "entry_trend":trend})
                     self.pending[m].append({"id":key,"at":end,"ask":q["ask"],"labels":labels,"done":set()})
             hist.append(q)
         # Expire inactive market tracking even when no more quotes arrive.

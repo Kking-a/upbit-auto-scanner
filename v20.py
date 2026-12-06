@@ -369,7 +369,9 @@ def early(m,now):
     obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(42,48))/max(sum(vol[-6:]),1e-12)
     indicators=ind.candle_features(p,hi,lo,vol) if sum(not r['synthetic'] for r in rows[-40:])>=32 else {}
     return dict(indicators=indicators,m=m,px=p[-1],support=min(lo[-6:]),ratio=ratio,change=ch,vwap=vw,obv=obv,rising=min(lo[-3:])>=min(lo[-6:-3]),cash=sum(cash[-6:]),real=sum(not r['synthetic'] for r in rows),range4=max(hi)/min(lo)-1,
-        recent_support=min(lo[-3:]),recent_high=max(hi[-6:]))
+        recent_support=min(lo[-3:]),recent_high=max(hi[-6:]),
+        entry_trend={str(minutes):p[-1]/p[-1-minutes//5]-1 for minutes in (5,15,30)},
+        entry_low5=min(lo[-2:]))
 
 def precheck(r):
     # Research defaults, not backtested; minimum 30-minute KRW turnover 10m.
@@ -403,10 +405,28 @@ def breakout_chart(r):
         and r.get("recent_high",0)>0 and r["px"]>=r["recent_high"]*.99
         and r.get("recent_support",0)>0)
 
+def early_entry_gate(r,ask=None):
+    """Provisional anti-chase gate for live paper candidates; research remains independent."""
+    if breakout_chart(r): return "급등 추격 금지 · 연구 전용"
+    trend=r.get("entry_trend") or {}
+    px=r.get("px",0); ask=px if ask is None else ask
+    low=r.get("entry_low5",0)
+    if not all(isinstance(x,(int,float)) and math.isfinite(x) and x>0 for x in (px,ask,low)):
+        return "진입 가격 데이터 부족"
+    for key,limit in (("5",.02),("15",.03),("30",.05)):
+        change=trend.get(key)
+        if not isinstance(change,(int,float)) or not math.isfinite(change):
+            return "진입 추세 데이터 부족"
+        if (1+change)*ask/px-1>limit+1e-9: return "단기 상승 과열 · 추격 금지"
+    if ask/low-1>.02+1e-9: return "최근 저점 이격 과다"
+    return None
+
 def candidate_precheck(r):
-    return None if breakout_chart(r) else precheck(r)
+    return early_entry_gate(r) or precheck(r)
 
 def assess_candidate(r,f,b,ctx):
+    reason=early_entry_gate(r,b["ask"])
+    if reason: return None,reason
     if not breakout_chart(r): return assess(r,f,b,ctx)
     if ctx["regime"] in ("급락","데이터 부족"): return None,"시장 위험"
     if not usable_flow(f) or f["partial"] or f["n"]<15 or f["buy"]<.70 or f["net"]<.40:
@@ -514,10 +534,7 @@ def interest_setup(r,f,b,ctx):
     try:
         if r["m"] in NON_TRADE_MARKETS or ctx["regime"] in ("급락","데이터 부족"):
             return None
-        if breakout_chart(r):
-            lev,_=assess_candidate(r,f,b,ctx)
-            return dict(lev,ceiling=lev["upper"]) if lev else None
-        if precheck(r) or not usable_flow(f): return None
+        if early_entry_gate(r,b["ask"]) or precheck(r) or not usable_flow(f): return None
         if f["buy"]<(.60 if ctx["regime"]=="하락" else .55) or f["net"]<.10:
             return None
         if not 0<=b["spread"]<=.004: return None
