@@ -223,6 +223,12 @@ class PreShockStudy:
             if not prior: continue
             base=min(prior,key=lambda x:abs(now-x["at"]-h))
             move=q["mid"]/base["mid"]-1
+            # Independent fixed-cadence controls include all directions, no alert filter.
+            flags=(base["features"].get("300") or {}).get("indicator_flags")
+            if flags is not None and int(base["at"]//60)%15==0:
+                events.append(dict(kind="indicator_endpoint",m=m,at=now,baseline_at=base["at"],
+                    horizon_sec=h,net=q["bid"]*(1-FEE)/(base["ask"]*(1+FEE))-1,
+                    flags=flags,version=ind.VERSION))
             # Include neutral comparison windows on a fixed 15-minute baseline cadence.
             direction="up" if move>=.03 else "down" if move<=-.03 else "neutral"
             key=(m,h,direction)
