@@ -143,7 +143,7 @@ def validate_book(b, now):
         levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
         if not all(math.isfinite(x) and x>=0 for x in levels.values()):
             raise BookDataError('비정상 호가 잔량')
-        return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=now,book_at=ts/1000,bid_size=float(u[0]['bid_size']),ask_size=float(u[0]['ask_size']))
+        return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=now,book_at=ts/1000,bid_size=float(u[0]['bid_size']),ask_size=float(u[0]['ask_size']) if u[0].get('ask_size') is not None else None)
     except (KeyError,IndexError,TypeError) as exc:
         raise BookDataError('호가 응답 형식 오류') from exc
 
