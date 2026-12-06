@@ -843,17 +843,8 @@ def main():
     v.telegram=command_sender
     try: old.commands()
     finally: v.telegram=telegram; old.report=old_report; old.analysis=old_analysis; old.missed_alerts=old_missed
-    receipts=[]
-    report=scan(receipts)
-    if report:
-        telegram(report)
-        publish_tracking(receipts,time.time())
-    else: print("No selective push; research continues")
-    # Once daily at/after 09:00 KST; no empty automatic summary.
-    s=v.load_state(); z=s.get("v20",{})
-    local=v.utcnow().tz_convert("Asia/Seoul"); day=local.strftime("%Y-%m-%d")
-    if local.hour>=9 and z.get("missed_digest_day")!=day:
-        if alert_history(z,time.time()) or interest_history(z,time.time()): telegram(missed_alerts(s))
-        z["missed_digest_day"]=day; v.save(s)
+    # The PC notifier owns automatic grades, cooldowns, hourly digests and price alerts.
+    # Explicit Telegram commands above continue to work independently.
+    scan()
 
 if __name__=='__main__': main()
