@@ -108,7 +108,8 @@ def store(record, kind="summary"):
 
 
 WINDOWS=(60,300,900,1800,3600)
-PRE_LABELS=("prebreakout_flow","prebreakout_depth","prebreakout_compression")
+PRE_LABELS=("prebreakout_flow","prebreakout_depth","prebreakout_compression",
+            "persistent_buy_flow","ask_depth_refill_proxy","drawdown_recovery_proxy")
 
 def window_features(history,now,seconds):
     # Only observations already available at this timestamp; missing windows stay missing.
@@ -129,12 +130,29 @@ def window_features(history,now,seconds):
         nb=total(new_depth,"bid_depth")/len(new_depth); na=total(new_depth,"ask_depth")/len(new_depth)
         depth={"bid_change":nb/ob-1,"ask_change":na/oa-1,"imbalance":(nb-na)/(nb+na)}
     oldrange=max(x["mid"] for x in previous)/min(x["mid"] for x in previous)-1
+    extra={}
+    # Compare three non-overlapping chronological subwindows with minimum coverage.
+    thirds=[[x for x in current if i*seconds/3<=now-x["at"]<(i+1)*seconds/3] for i in range(3)]
+    if all(len(w)>=.7*expected/3 and total(w,"cash")>0 for w in thirds):
+        extra["buy_min_thirds"]=min(total(w,"buy_cash")/total(w,"cash") for w in thirds)
+    # A depth replenishment proxy only: changes may be cancellation, repricing or new orders.
+    if len(new_depth)>=.8*expected and new_depth[0]["ask_depth"]>0:
+        first=new_depth[0]["ask_depth"]
+        trough=min(range(len(new_depth)),key=lambda i:new_depth[i]["ask_depth"])
+        low_depth=new_depth[trough]["ask_depth"]
+        if 0<trough<len(new_depth)-1 and low_depth<=.8*first:
+            extra["ask_refill_fraction"]=(new_depth[-1]["ask_depth"]-low_depth)/(first-low_depth)
+    peak_idx=max(range(len(current)),key=lambda i:current[i]["mid"])
+    if peak_idx<len(current)-1:
+        peak=current[peak_idx]["mid"]; trough=min(x["mid"] for x in current[peak_idx+1:])
+        if trough/peak-1<=-.01:
+            extra["recovery_fraction"]=(mid-trough)/(peak-trough)
     return dict(move=mid/current[0]["mid"]-1,range=hi/lo-1,old_range=oldrange,
         cash=cash,cash_ratio=(cash/len(current))/(oldcash/len(previous)) if oldcash>0 else None,
         buy=buy/cash if cash else None,old_buy=oldbuy/oldcash if oldcash else None,
         large_buy=total(current,"large_buy"),large_sell=total(current,"large_sell"),
         large_buy_n=total(current,"large_buy_n"),large_sell_n=total(current,"large_sell_n"),
-        trades=total(current,"n"),spread=current[-1]["spread"],**depth)
+        trades=total(current,"n"),spread=current[-1]["spread"],**depth,**extra)
 
 def prebreakout_labels(features):
     f=features.get("300") or {}; slow=features.get("900") or {}
@@ -149,6 +167,12 @@ def prebreakout_labels(features):
         labels.append("prebreakout_depth")
     if slow and slow.get("old_range",0)>0 and slow["range"]<=slow["old_range"]*.65 and f["cash_ratio"]>=1.3 and f["buy"]>=.55:
         labels.append("prebreakout_compression")
+    if f.get("buy_min_thirds",-1)>=.60:
+        labels.append("persistent_buy_flow")
+    if f.get("ask_refill_fraction",-1)>=.8:
+        labels.append("ask_depth_refill_proxy")
+    if f.get("recovery_fraction",-1)>=.5:
+        labels.append("drawdown_recovery_proxy")
     return labels
 
 class PreShockStudy:
@@ -313,6 +337,9 @@ class Study:
         return records
 
 def selftest():
+    f={'cash_ratio':2,'buy':.7,'cash':4_000_000,'trades':30,'spread':.001,'move':.01,'range':.03,'buy_min_thirds':.61,'ask_refill_fraction':.9,'recovery_fraction':.6}
+    assert {'persistent_buy_flow','ask_depth_refill_proxy','drawdown_recovery_proxy'}<=set(prebreakout_labels({'300':f}))
+    assert 'persistent_buy_flow' not in prebreakout_labels({'300':dict(f,buy_min_thirds=.4)})
     a=fresh()
     a.update(n=10,buy_krw=200000,sell_krw=800000,book_n=1,
              bid=99.9,ask=100.1,bid_depth_krw=500000,ask_depth_krw=500000)
