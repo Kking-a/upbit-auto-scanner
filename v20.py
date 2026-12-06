@@ -4,6 +4,7 @@ from collections import Counter
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import v18 as old
 import research_v1 as research
+import indicator_research as ind
 v=old.v
 NAMES={}
 SEND=v.telegram
@@ -115,7 +116,14 @@ def flow_sample(m,now):
     # If 500 rows hit the limit before covering the period, explicitly mark partial.
     partial=len(rows)>=500 and min(int(r['timestamp']) for r in rows)>start
     delta=float(data[-1]['trade_price'])/float(data[0]['trade_price'])-1
-    return dict(n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(bins),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
+    bins={}
+    for t in data:
+        price=float(t['trade_price']); volume=float(t['trade_volume'])
+        if ind.number(price) and ind.number(volume) and price>0 and volume>0:
+            k=ind.price_bin(price); bins[k]=bins.get(k,0)+volume
+    research_flow={} if partial else dict(cvd_ratio=(buy-sell)/total,cvd_price_move=delta,
+        profile_poc_distance=ind.profile_distance(bins,float(data[-1]['trade_price'])))
+    return dict(indicators=research_flow,n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(bins),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
 
 class BookDataError(ValueError):
     pass
@@ -135,7 +143,7 @@ def validate_book(b, now):
         levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
         if not all(math.isfinite(x) and x>=0 for x in levels.values()):
             raise BookDataError('비정상 호가 잔량')
-        return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=now)
+        return dict(ask=ask,bid=bid,spread=(ask-bid)/((ask+bid)/2),levels=levels,at=now,book_at=ts/1000,bid_size=float(u[0]['bid_size']),ask_size=float(u[0]['ask_size']))
     except (KeyError,IndexError,TypeError) as exc:
         raise BookDataError('호가 응답 형식 오류') from exc
 
@@ -177,7 +185,8 @@ def entry_record(m,r,f,b,ctx,lev,ts):
         chart={k:r[k] for k in ('px','support','ratio','change','vwap','obv','rising','cash','real','range4')},
         flow={k:f[k] for k in ('n','buy','cvd','net','large','repeat','partial','absorb','span')},
         observed_max_bid=b['bid'],observed_min_bid=b['bid'],observations=1,last_observed_at=ts,
-        entry_groups=research.entry_groups(r,f,b,ctx,ts))
+        entry_groups=research.entry_groups(r,f,b,ctx,ts),
+        indicators=dict(r.get('indicators',{}),**f.get('indicators',{})))
 
 def observe_trade(p,bid,f,now):
     a=p.setdefault('audit',dict(version='legacy-partial',entered_at=p['time'],entry=p['entry'],
@@ -358,7 +367,8 @@ def early(m,now):
     vw=sum(cash[-12:])/sum(vol[-12:]) if sum(vol[-12:])>0 else 0
     ch=p[-1]/p[-7]-1
     obv=sum(vol[i]*(int(p[i]>p[i-1])-int(p[i]<p[i-1])) for i in range(42,48))/max(sum(vol[-6:]),1e-12)
-    return dict(m=m,px=p[-1],support=min(lo[-6:]),ratio=ratio,change=ch,vwap=vw,obv=obv,rising=min(lo[-3:])>=min(lo[-6:-3]),cash=sum(cash[-6:]),real=sum(not r['synthetic'] for r in rows),range4=max(hi)/min(lo)-1,
+    indicators=ind.candle_features(p,hi,lo,vol) if sum(not r['synthetic'] for r in rows[-40:])>=32 else {}
+    return dict(indicators=indicators,m=m,px=p[-1],support=min(lo[-6:]),ratio=ratio,change=ch,vwap=vw,obv=obv,rising=min(lo[-3:])>=min(lo[-6:-3]),cash=sum(cash[-6:]),real=sum(not r['synthetic'] for r in rows),range4=max(hi)/min(lo)-1,
         recent_support=min(lo[-3:]),recent_high=max(hi[-6:]))
 
 def precheck(r):
