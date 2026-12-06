@@ -104,6 +104,7 @@ def test_entry_risk_experiment():
     test_early_features()
     test_post_stop_research()
     test_entry_groups()
+    test_persistence_study()
 
 
 # Frozen entry-time tags. A remains the unmodified reference. No new trades.
@@ -249,6 +250,59 @@ def test_early_features():
     assert "buy_flow_reversal" not in early_features(dict(q,flow_usable=False),[p])["labels"]
     assert not early_features(dict(q,mid=110),[p])["labels"]
 
+# Prospective research only. All comparisons use the same entry/endpoint.
+PERSIST_VERSION="persistence-v1"
+def breadth_snapshot(quotes,history,charts,now):
+    eligible=set(charts)-EXCLUDED_MARKETS-STABLE
+    up=down=flat=0
+    for m in eligible:
+        q=quotes.get(m)
+        if not q: continue
+        at=q.get("at",0); bid=q.get("bid",0); ask=q.get("ask",0)
+        if not (0<=now-at<=45 and 0<bid<=ask): continue
+        candidates=[p for p in history.get(m,[]) if 180<=at-p["at"]<=420 and p["mid"]>0]
+        if not candidates: continue
+        base=min(candidates,key=lambda p:abs(at-p["at"]-300))
+        move=(bid+ask)/2/base["mid"]-1
+        up+=int(move>0); down+=int(move<0); flat+=int(move==0)
+    n=up+down+flat
+    return {"eligible":len(eligible),"observed":n,"up":up,"down":down,"flat":flat,
+            "down_share":down/n if n else None,"coverage":n/len(eligible) if eligible else 0}
+
+def persistence_features(current,prior,breadth,old_breadth):
+    at=current["at"]
+    previous=[p for p in prior if 120<=at-p["at"]<=1200 and p.get("mid",0)>0]
+    flows=[p for p in previous+[current] if p.get("flow_usable") and
+           isinstance((p.get("flow") or {}).get("buy"),(int,float))]
+    persistent=None
+    if current in flows and len(flows)>=3 and at-flows[0]["at"]>=240:
+        persistent=all(p["flow"]["buy"]>=.60 for p in flows[-3:])
+    breadth_risk=None
+    if breadth["coverage"]>=.70 and old_breadth and old_breadth.get("coverage",0)>=.70:
+        breadth_risk=breadth["down_share"]>=.65 and breadth["down_share"]-old_breadth["down_share"]>=.15
+    recovery=None
+    if len(previous)>=2:
+        values=[p["mid"] for p in previous]+[current["mid"]]
+        hi=max(values[:-1]); lo=min(values[:-1])
+        if hi>lo and lo/hi-1<=-.01:
+            # A drawdown followed by a recovery, not a claim of a durable bottom.
+            recovery=(current["mid"]-lo)/(hi-lo)
+    return {"version":PERSIST_VERSION,"persistent_buy":persistent,
+            "flow_samples":len(flows),"breadth_risk":breadth_risk,
+            "recovery_fraction":recovery,"breadth":breadth,
+            "previous_breadth":old_breadth}
+
+def test_persistence_study():
+    def p(t,mid,buy): return {"at":t,"mid":mid,"flow_usable":True,"flow":{"buy":buy}}
+    b={"coverage":1.0,"down_share":.8}; old={"coverage":1.0,"down_share":.4}
+    f=persistence_features(p(1300,100,.7),[p(1000,101,.65),p(1100,98,.7)],b,old)
+    assert f["persistent_buy"] and f["breadth_risk"] and 0<f["recovery_fraction"]<1
+    assert persistence_features(p(1300,100,.7),[],{"coverage":.1},old)["persistent_buy"] is None
+    assert persistence_features(p(1300,100,.7),[],{"coverage":.1},old)["breadth_risk"] is None
+    q={"KRW-TEST":{"at":1300,"bid":99,"ask":101}}
+    h={"KRW-TEST":[p(1000,101,.6)]}
+    assert breadth_snapshot(q,h,{"KRW-TEST":None,"KRW-BTT":None},1300)["down"]==1
+
 # Independent event study: no entry filter, no recommendation, no extra API requests.
 # Returns are quote midpoint movements, not executable fills. Overlapping windows are not independent.
 SHOCK_HORIZONS={5:150,15:240,30:300,60:300}
@@ -256,7 +310,11 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
     # Keep the rolling observation cache separate from the main paper ledger.
     cache=ROOT/"shock_history.json"
     history=json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else s.pop("shock_history",{})
-    events=[]; counts={}; early_counts={}; early_outcomes=[]
+    events=[]; counts={}; early_counts={}; early_outcomes=[]; persistence_counts={}
+    breadth=breadth_snapshot(quotes,history,charts,now)
+    old_breadth=s.get('persistence_breadth')
+    if old_breadth and not 120<=now-old_breadth.get('at',0)<=900: old_breadth=None
+    s['persistence_breadth']=dict(breadth,at=now)
     for m,(r,pre) in charts.items():
         if m in EXCLUDED_MARKETS or m in STABLE: continue
         obs=observations.get(m)
@@ -277,6 +335,7 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
         prior=[p for p in history.get(m,[]) if 0<at-p["at"]<=3900]
         if history.get(m) and at<=history[m][-1]["at"]: continue
         current["early_reversal"]=early_features(current,prior)
+        current["persistence"]=persistence_features(current,prior,breadth,old_breadth)
         for h,tolerance in SHOCK_HORIZONS.items():
             target=at-h*60
             valid=[p for p in prior if abs(p["at"]-target)<=tolerance]
@@ -302,6 +361,17 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
                     early_outcomes.append({"m":m,"at":at,"baseline_at":base["at"],"horizon_minutes":h,
                         "actual_minutes":(at-base["at"])/60,"net_ask_to_bid":net_move,
                         "baseline":base,"current":current,"version":EARLY_VERSION})
+            frozen=base.get("persistence")
+            if frozen:
+                value=net(base["ask"],bid)
+                # Each label has a true/false/missing denominator; no future filtering.
+                tags={"persistent_buy":frozen["persistent_buy"],"breadth_risk":frozen["breadth_risk"],
+                      "recovery_half":None if frozen["recovery_fraction"] is None else frozen["recovery_fraction"]>=.5}
+                tags["combined"]=None if any(tags[k] is None for k in ("persistent_buy","breadth_risk")) else tags["persistent_buy"] and not tags["breadth_risk"]
+                for label,flag in {"all":True,**tags}.items():
+                    key=f"{h}:{label}:{flag}"
+                    z=persistence_counts.setdefault(key,{"n":0,"positive":0,"up3":0,"down3":0,"sum_net":0.0})
+                    z["n"]+=1; z["positive"]+=int(value>0); z["up3"]+=int(value>=.03); z["down3"]+=int(value<=-.03); z["sum_net"]+=value
             if abs(move)>=.03:
                 events.append({"m":m,"at":at,"horizon_minutes":h,"actual_minutes":(at-base["at"])/60,
                     "move_mid":move,"net_ask_to_bid":net(base["ask"],bid),
@@ -316,6 +386,8 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
     append("early-outcomes",early_outcomes,now)
     append("early-coverage",[{"at":now,"version":EARLY_VERSION,"counts":early_counts,
         "note":"overlapping quote snapshots; hypothetical fee-adjusted outcomes, not actual trades or independent samples; labels can overlap"}],now)
+    append("persistence-coverage",[{"at":now,"version":PERSIST_VERSION,"breadth":breadth,"counts":persistence_counts,
+        "note":"overlapping endpoint observations, not target-first trades; missing flow not negative; sparse samples not continuous buying"}],now)
     append("shock-events",events,now)
     append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
         "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
