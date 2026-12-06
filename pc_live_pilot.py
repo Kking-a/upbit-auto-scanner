@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+import indicator_research as ind
 from websockets.asyncio.client import connect
 
 WS = "wss://api.upbit.com/websocket/v1"
@@ -38,6 +39,7 @@ def fresh():
             "h": None, "l": None, "c": None, "book_n": 0,
             "bid": None, "ask": None, "max_spread": None,
             "bid_depth_krw": None, "ask_depth_krw": None,
+            "bid_size":None,"ask_size":None,"volume":0.0,"volume_bins":{},
             "large_buy_krw": 0.0, "large_sell_krw": 0.0, "large_buy_n": 0, "large_sell_n": 0}
 
 def positive(x):
@@ -53,6 +55,9 @@ def ingest(rows, d):
             return False
         a = rows[m]
         a["n"] += 1
+        a["volume"]+=v
+        k=str(ind.price_bin(p)); bins=a["volume_bins"]
+        bins[k]=bins.get(k,0)+v
         a["buy_krw" if side == "BID" else "sell_krw"] += p * v
         if p*v>=1_000_000:
             key="large_buy" if side=="BID" else "large_sell"
@@ -73,6 +78,7 @@ def ingest(rows, d):
         a = rows[m]
         a["book_n"] += 1
         a["bid"], a["ask"] = bid, ask
+        a["bid_size"],a["ask_size"]=u[0].get("bid_size"),u[0].get("ask_size")
         spread = (ask-bid)/((ask+bid)/2)
         a["max_spread"] = max(a["max_spread"] or 0, spread)
         a["bid_depth_krw"] = sum(x["bid_price"]*x["bid_size"] for x in u[:5])
@@ -147,6 +153,24 @@ def window_features(history,now,seconds):
         peak=current[peak_idx]["mid"]; trough=min(x["mid"] for x in current[peak_idx+1:])
         if trough/peak-1<=-.01:
             extra["recovery_fraction"]=(mid-trough)/(peak-trough)
+    # Separate research indicators from the existing signal and entry rules.
+    if seconds==300:
+        extra["cvd_ratio"]=(2*buy-cash)/cash if cash>0 else None
+        extra["cvd_price_move"]=mid/current[0]["mid"]-1
+        ofis=[ind.sampled_ofi(p,c) for p,c in zip(current,current[1:]) if 0<c["at"]-p["at"]<=STEP*1.5]
+        valid_ofi=[x for x in ofis if x is not None]
+        if len(valid_ofi)>=.7*expected: extra["ofi_norm"]=sum(valid_ofi)/len(valid_ofi)
+        bins={}
+        for x in current:
+            for k,v in x.get("volume_bins",{}).items(): bins[k]=bins.get(k,0)+v
+        extra["profile_poc_distance"]=ind.profile_distance(bins,mid)
+        # ATR and bands on completed 10-second trade bars, separately from server 5m candles.
+        bars=[x for x in history if 0<=now-x["at"]<=400][-40:]
+        if len(bars)>=40 and all(0<c["at"]-p["at"]<=STEP*1.5 for p,c in zip(bars,bars[1:])) and all(
+                all(ind.number(x.get(k)) and x[k]>0 for k in ("trade_close","trade_high","trade_low"))
+                and ind.number(x.get("volume")) for x in bars):
+            extra.update(ind.candle_features([x["trade_close"] for x in bars],[x["trade_high"] for x in bars],
+                    [x["trade_low"] for x in bars],[x["volume"] for x in bars]))
     return dict(move=mid/current[0]["mid"]-1,range=hi/lo-1,old_range=oldrange,
         cash=cash,cash_ratio=(cash/len(current))/(oldcash/len(previous)) if oldcash>0 else None,
         buy=buy/cash if cash else None,old_buy=oldbuy/oldcash if oldcash else None,
@@ -183,12 +207,16 @@ class PreShockStudy:
         self.bucket={}
         self.shocks={}
         self.signals={}
-    def update(self,m,q):
+    def update(self,m,q,market_median=None):
         now=q["at"]; hist=self.hist[m]; hist.append(q)
         if self.bucket.get(m)==int(now//60): return [],[],None
         self.bucket[m]=int(now//60)
         features={str(h):f for h in WINDOWS if (f:=window_features(hist,now,h)) is not None}
         labels=prebreakout_labels(features)
+        f=features.get("300")
+        if f is not None:
+            if market_median is not None: f["relative_strength"]=f["move"]-market_median
+            f["indicator_flags"]=ind.flags(f)
         baselines=self.baselines[m]; events=[]
         for h in WINDOWS:
             prior=[x for x in baselines if abs(now-x["at"]-h)<=35]
@@ -222,6 +250,14 @@ class Study:
         records = []
         if not complete:
             return records
+        market_moves=[]
+        for m,a in rows.items():
+            if m in MARKET_ONLY or m in EXCLUDED or not (positive(a.get("bid")) and positive(a.get("ask"))): continue
+            h=self.pre_shock.hist.get(m,())
+            old=[x for x in h if 285<=end-x["at"]<=315]
+            if old: market_moves.append(((a["bid"]+a["ask"])/2)/min(old,key=lambda x:abs(end-x["at"]-300))["mid"]-1)
+        eligible=len(set(rows)-MARKET_ONLY-EXCLUDED)
+        median=sorted(market_moves)[len(market_moves)//2] if eligible and len(market_moves)>=.70*eligible else None
         for m, a in rows.items():
             if m in MARKET_ONLY: continue  # Raw summary still retains these markets.
             if not (positive(a.get("bid")) and positive(a.get("ask")) and a["book_n"]):
@@ -232,9 +268,12 @@ class Study:
             q = {"at":end,"mid":mid,"ask":a["ask"],"bid":a["bid"],"cash":cash,
                  "buy":buy,"n":a["n"],"spread":(a["ask"]-a["bid"])/mid,
                  "bid_depth":a["bid_depth_krw"],"ask_depth":a["ask_depth_krw"],
+                 "bid_size":a.get("bid_size"),"ask_size":a.get("ask_size"),"volume":a.get("volume",0),
+                 "trade_close":a.get("c"),"trade_high":a.get("h"),"trade_low":a.get("l"),
+                 "volume_bins":a.get("volume_bins",{}),
                  "buy_cash":a["buy_krw"],"large_buy":a.get("large_buy_krw",0),"large_sell":a.get("large_sell_krw",0),
                  "large_buy_n":a.get("large_buy_n",0),"large_sell_n":a.get("large_sell_n",0)}
-            shock_events,pre_labels,pre_features=self.pre_shock.update(m,q)
+            shock_events,pre_labels,pre_features=self.pre_shock.update(m,q,median)
             records.extend(shock_events)
             if pre_labels:
                 key=uuid.uuid4().hex
