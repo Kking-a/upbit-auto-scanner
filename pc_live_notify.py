@@ -151,7 +151,10 @@ def select(records,now):
             selected.append(dict(m=m,at=at,ask=ask,ceiling=ceiling,buy=buy,move=move,
                 stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS],
                 levels=paper_levels(ask,bid,ceiling,r["recent_support"] if breakout else low),
-                episode=r.get("id") if episodes and stage==2 else None,breakout=breakout))
+                episode=r.get("id") if episodes and stage==2 else None,breakout=breakout,
+                entry_features={"buy":buy,"previous_buy":old if finite(old) else None,
+                    "cash_ratio":ratio if finite(ratio) else None,"move":move,"spread":spread,
+                    "low_distance":ask/low-1,"breakout":breakout}))
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
 
@@ -234,7 +237,9 @@ def send(token,chat,text):
         return False
 
 SIGNAL_LIFETIME = 3600
-REBOUND_WINDOW = 3600
+REBOUND_WINDOW = 48*3600
+POST_STOP_HORIZONS = (300,900,1800,3600,14400,86400,172800)
+POST_STOP_TOLERANCE = 60
 
 
 def tracking_db(path):
@@ -253,6 +258,14 @@ def tracking_db(path):
         CREATE TABLE IF NOT EXISTS notices (
             signal TEXT, kind TEXT, at REAL, price REAL, sent INTEGER DEFAULT 0,
             PRIMARY KEY(signal,kind));
+        CREATE TABLE IF NOT EXISTS entry_context (
+            signal TEXT PRIMARY KEY, features TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS post_stop_summary (
+            signal TEXT PRIMARY KEY, min_bid REAL NOT NULL, max_bid REAL NOT NULL,
+            last_at REAL NOT NULL, first_rehit REAL, second_rehit REAL);
+        CREATE TABLE IF NOT EXISTS post_stop_checkpoints (
+            signal TEXT, horizon INTEGER, at REAL, bid REAL,
+            PRIMARY KEY(signal,horizon));
     """)
     return db
 
@@ -267,11 +280,34 @@ def register_signals(db, hits, announced):
             db.execute("""INSERT OR IGNORE INTO signals
                 (id,market,started,entry,t1,t2,stop) VALUES(?,?,?,?,?,?,?)""",
                 (key,h["m"],announced,lev["entry"],lev["t1"],lev["t2"],lev["stop"]))
+            if h.get("entry_features"):
+                db.execute("INSERT OR IGNORE INTO entry_context VALUES(?,?)",
+                           (key,json.dumps(h["entry_features"],allow_nan=False)))
 
 
 def notice(db, row, kind, at, price=None):
     db.execute("INSERT OR IGNORE INTO notices(signal,kind,at,price) VALUES(?,?,?,?)",
                (row["id"],kind,at,price))
+
+
+def record_post_stop(db,row,at,bid):
+    # Retain only observed bids. Missing checkpoints remain NULL, never interpolated.
+    key=row["id"]
+    elapsed=at-row["stopped_at"]
+    if not 0<=elapsed<=REBOUND_WINDOW+POST_STOP_TOLERANCE:
+        return
+    db.execute("""INSERT OR IGNORE INTO post_stop_summary VALUES(?,?,?,?,NULL,NULL)""",
+               (key,row["stopped_price"],row["stopped_price"],row["stopped_at"]))
+    if elapsed<=REBOUND_WINDOW:
+        db.execute("""UPDATE post_stop_summary SET min_bid=min(min_bid,?),max_bid=max(max_bid,?),
+            last_at=max(last_at,?),first_rehit=CASE WHEN ?>= ? THEN coalesce(first_rehit,?) ELSE first_rehit END,
+            second_rehit=CASE WHEN ?>= ? THEN coalesce(second_rehit,?) ELSE second_rehit END WHERE signal=?""",
+            (bid,bid,at,bid,row["t1"],at,bid,row["t2"],at,key))
+    for h in POST_STOP_HORIZONS:
+        if elapsed>=h:
+            observed=elapsed-h<=POST_STOP_TOLERANCE
+            db.execute("INSERT OR IGNORE INTO post_stop_checkpoints VALUES(?,?,?,?)",
+                       (key,h,at if observed else None,bid if observed else None))
 
 
 def advance_quote(db, market, at, bid):
@@ -284,7 +320,8 @@ def advance_quote(db, market, at, bid):
         for row in rows:
             key = row["id"]
             if row["status"] == "rebound":
-                if at <= row["stopped_at"] + REBOUND_WINDOW:
+                if at <= row["stopped_at"] + REBOUND_WINDOW + POST_STOP_TOLERANCE:
+                    record_post_stop(db,row,at,bid)
                     db.execute("""UPDATE signals SET rebound_high_at=CASE WHEN ?>rebound_high
                         THEN ? ELSE rebound_high_at END, rebound_high=max(rebound_high,?),
                         rebound_last=?, last_at=? WHERE id=?""",(bid,at,bid,bid,at,key))
@@ -296,6 +333,7 @@ def advance_quote(db, market, at, bid):
                 db.execute("""UPDATE signals SET status='rebound',stopped_at=?,stopped_price=?,
                     rebound_high=?,rebound_high_at=?,rebound_last=?,last_at=? WHERE id=?""",
                     (at,bid,bid,at,bid,at,key))
+                db.execute("INSERT OR IGNORE INTO post_stop_summary VALUES(?,?,?,?,NULL,NULL)",(key,bid,bid,at))
                 continue
             if bid >= row["t1"] and not row["first_hit"]:
                 notice(db,row,"t1",at,bid)
@@ -312,8 +350,12 @@ def expire_signals(db, now):
                               (now-SIGNAL_LIFETIME,)).fetchall():
             notice(db,row,"expired",row["started"]+SIGNAL_LIFETIME)
             db.execute("UPDATE signals SET status='expired' WHERE id=?",(row["id"],))
-        db.execute("UPDATE signals SET status='stopped' WHERE status='rebound' AND stopped_at<=?",
-                   (now-REBOUND_WINDOW,))
+        for row in db.execute("SELECT id,stopped_at FROM signals WHERE status='rebound'").fetchall():
+            for h in POST_STOP_HORIZONS:
+                if now>row["stopped_at"]+h+POST_STOP_TOLERANCE:
+                    db.execute("INSERT OR IGNORE INTO post_stop_checkpoints VALUES(?,?,NULL,NULL)",(row["id"],h))
+        db.execute("UPDATE signals SET status='stopped' WHERE status='rebound' AND stopped_at<?",
+                   (now-REBOUND_WINDOW-POST_STOP_TOLERANCE,))
 
 
 V20_FEED = "https://raw.githubusercontent.com/Kking-a/upbit-auto-scanner/main/research/v20-tracking.json"
@@ -555,7 +597,16 @@ def selftest():
         advance_quote(db,"KRW-TEST",3730,108)
         expire_signals(db,3730)
         expire_signals(db,3731)
+        assert db.execute("SELECT rebound_high FROM signals WHERE status='rebound'").fetchone()[0]==110
+        advance_quote(db,"KRW-TEST",122+14400,90)
+        advance_quote(db,"KRW-TEST",122+172800,107)
+        expire_signals(db,122+172861)
         assert db.execute("SELECT rebound_high FROM signals WHERE status='stopped'").fetchone()[0]==110
+        assert db.execute("SELECT min_bid FROM post_stop_summary").fetchone()[0]==90
+        assert db.execute("SELECT bid FROM post_stop_checkpoints WHERE horizon=14400").fetchone()[0]==90
+        assert db.execute("SELECT bid FROM post_stop_checkpoints WHERE horizon=172800").fetchone()[0]==107
+        assert db.execute("SELECT bid FROM post_stop_checkpoints WHERE horizon=300").fetchone()[0] is None
+        assert db.execute("SELECT second_rehit FROM post_stop_summary").fetchone()[0]==123
         assert [x[0] for x in db.execute("SELECT kind FROM notices ORDER BY rowid")]==["t1","t2","t1","stop","expired"]
         db.close()
     with tempfile.TemporaryDirectory() as d:
