@@ -21,7 +21,8 @@ API="https://api.github.com/repos/Kking-a/upbit-pc-research"
 DEST="/contents/pc_summary.json"
 LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilience_proxy",
         "up3_short_window","down3_short_window","early_entry_ready","breakout_continuation",
-        "prebreakout_flow","prebreakout_depth","prebreakout_compression"}
+        "prebreakout_flow","prebreakout_depth","prebreakout_compression",
+        "persistent_buy_flow","ask_depth_refill_proxy","drawdown_recovery_proxy"}
 HORIZONS={60,300,900,1800,3600}
 MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 
@@ -50,7 +51,7 @@ def collect(s, day, rows):
                 for window,f in r.get("baseline_features",{}).items():
                     if window not in ("60","300","900","1800","3600") or not isinstance(f,dict): continue
                     w=a["features"].setdefault(window,{"n":0,"values":{}}); w["n"]+=1
-                    for name in ("move","range","old_range","cash","cash_ratio","buy","old_buy","large_buy","large_sell","large_buy_n","large_sell_n","trades","spread","bid_change","ask_change","imbalance"):
+                    for name in ("move","range","old_range","cash","cash_ratio","buy","old_buy","large_buy","large_sell","large_buy_n","large_sell_n","trades","spread","bid_change","ask_change","imbalance","buy_min_thirds","ask_refill_fraction","recovery_fraction"):
                         value=f.get(name)
                         if isinstance(value,(int,float)) and math.isfinite(value):
                             v=w["values"].setdefault(name,{"n":0,"sum":0.0}); v["n"]+=1; v["sum"]+=value
