@@ -12,6 +12,7 @@ from pathlib import Path
 
 import keyring
 import requests
+import indicator_research as ind
 from pc_live_notify import read_members, POST_STOP_HORIZONS, EXCLUDED, net
 
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"UpbitResearch"
@@ -35,8 +36,18 @@ def collect(s, day, rows):
         for r in row.get("records",[]):
             labels=set(r.get("labels",[])) & LABELS
             m=r.get("m","")
-            if m in MARKET_ONLY: continue
+            if m in EXCLUDED: continue
             if not m.startswith("KRW-") or not m[4:].isalnum() or len(m)>24:
+                continue
+            if r.get("kind")=="indicator_endpoint":
+                h=r.get("horizon_sec"); value=r.get("net"); flags=r.get("flags")
+                if h not in HORIZONS or not ind.number(value) or not isinstance(flags,dict): continue
+                for name,flag in {"all":True,**{k:flags.get(k) for k in ind.LABELS}}.items():
+                    if flag is not None and type(flag) is not bool: continue
+                    key=f"{h}:{name}:{flag}"
+                    a=b.setdefault("indicator_endpoints",{}).setdefault(key,{"n":0,"positive":0,"up3":0,"up5":0,"down3":0,"sum_net":0.0})
+                    a["n"]+=1; a["positive"]+=int(value>0); a["up3"]+=int(value>=.03)
+                    a["up5"]+=int(value>=.05); a["down3"]+=int(value<=-.03); a["sum_net"]+=value
                 continue
             if r.get("kind")=="shock_audit":
                 h=r.get("horizon_sec"); direction=r.get("direction"); move=r.get("move")
@@ -51,7 +62,7 @@ def collect(s, day, rows):
                 for window,f in r.get("baseline_features",{}).items():
                     if window not in ("60","300","900","1800","3600") or not isinstance(f,dict): continue
                     w=a["features"].setdefault(window,{"n":0,"values":{}}); w["n"]+=1
-                    for name in ("move","range","old_range","cash","cash_ratio","buy","old_buy","large_buy","large_sell","large_buy_n","large_sell_n","trades","spread","bid_change","ask_change","imbalance","buy_min_thirds","ask_refill_fraction","recovery_fraction"):
+                    for name in ("move","range","old_range","cash","cash_ratio","buy","old_buy","large_buy","large_sell","large_buy_n","large_sell_n","trades","spread","bid_change","ask_change","imbalance","buy_min_thirds","ask_refill_fraction","recovery_fraction",*ind.FIELDS):
                         value=f.get(name)
                         if isinstance(value,(int,float)) and math.isfinite(value):
                             v=w["values"].setdefault(name,{"n":0,"sum":0.0}); v["n"]+=1; v["sum"]+=value
@@ -254,6 +265,9 @@ def selftest():
         assert report["groups"]["PC:stop"]["features"]["buy"]["n"]==1
         assert report["post_stop"]["PC"]["t2_rehit"]==1
         assert report["post_stop"]["PC"]["horizons"]["300"]["n"]==1
+    collect(s,"20261205",[{"records":[{"kind":"indicator_endpoint","m":"KRW-TEST","horizon_sec":300,"net":.04,"flags":{"ind_rvol":True}}]}])
+    a=s["days"]["20261205"]["indicator_endpoints"]
+    assert a["300:ind_rvol:True"]["up3"]==1 and a["300:ind_ofi_positive:None"]["n"]==1
     print("Sync self-test OK")
 
 if __name__=="__main__":
