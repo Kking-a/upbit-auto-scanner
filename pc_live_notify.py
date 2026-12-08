@@ -6,7 +6,7 @@ import math
 import os
 import time
 import zlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from pathlib import Path
 
@@ -363,6 +363,9 @@ def tracking_db(path):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS daily_pc_report(
+            day TEXT PRIMARY KEY, observations INTEGER NOT NULL DEFAULT 0,
+            first_seen REAL NOT NULL, reported INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS recommendation_trials(
             market TEXT,setup TEXT,at REAL,entry REAL,target REAL,stop REAL,result REAL,hit INTEGER,last_seen REAL,
             PRIMARY KEY(market,setup,at));
@@ -586,6 +589,54 @@ def deliver_notices(path,token,chat):
 
 
 
+KST = timezone(timedelta(hours=9))
+
+
+def record_observations(db, records, now):
+    counts = {}
+    for row in records:
+        at = row.get("at")
+        if row.get("kind") == "observation" and finite(at) and 0 <= at <= now:
+            day = datetime.fromtimestamp(at, KST).date().isoformat()
+            counts[day] = counts.get(day, 0) + 1
+    today = datetime.fromtimestamp(now, KST).date().isoformat()
+    counts.setdefault(today, 0)
+    with db:
+        for day, n in counts.items():
+            if n or not db.execute("SELECT 1 FROM daily_pc_report WHERE day=?", (day,)).fetchone():
+                db.execute("""INSERT INTO daily_pc_report(day,observations,first_seen)
+                    VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET
+                    observations=observations+excluded.observations""", (day,n,now))
+
+
+def send_quiet_report(db, now, deliver):
+    local = datetime.fromtimestamp(now, KST)
+    if local.hour < 21:
+        return
+    day = local.date().isoformat()
+    row = db.execute("SELECT * FROM daily_pc_report WHERE day=?", (day,)).fetchone()
+    if not row or row["reported"]:
+        return
+    midnight = local.replace(hour=0,minute=0,second=0,microsecond=0).timestamp()
+    if db.execute("SELECT 1 FROM signals WHERE started BETWEEN ? AND ? LIMIT 1",
+                  (midnight,now)).fetchone():
+        return
+    try:
+        latest = max(p.stat().st_mtime for p in ROOT.glob("summary-*.jsonl.gz"))
+        stamp = datetime.fromtimestamp(latest,KST).strftime("%m/%d %H:%M")
+        status = ("수집 중" if 0 <= now-latest <= 90 else "수집 지연")
+        status += " · 마지막 수집 "+stamp
+    except (OSError,ValueError):
+        status = "수집 기록 미확인"
+    text = (f"{local:%m/%d %H:%M} 기준 · PC 관찰 {row['observations']}건 · "
+            f"기록된 추천 0건 · {status}")
+    if row["first_seen"]-midnight >= 300:
+        text += " · 관찰 집계 시작 "+datetime.fromtimestamp(row["first_seen"],KST).strftime("%H:%M")
+    if deliver(text):
+        with db:
+            db.execute("UPDATE daily_pc_report SET reported=1 WHERE day=?", (day,))
+
+
 def run():
     import threading
     token=(keyring.get_password(SERVICE,"telegram_bot_token") or "").strip()
@@ -597,6 +648,7 @@ def run():
     started=time.time()
     health=ROOT.parent/"notifier-health.txt"
     health_ok=True
+    next_report_check=0
     health_written=0
     db_path = ROOT.parent/"pc-signal-tracking-v1.sqlite3"
     signal_db = tracking_db(db_path)
@@ -630,6 +682,7 @@ def run():
             except OSError:
                 continue
         now=time.time()
+        record_observations(signal_db, records, now)
         history=[x for x in history if 0<=now-x["at"]<=COOLDOWN]
         pending=[x for x in pending if 0<=now-x["at"]<=MAX_AGE]+select(records,now)
         fades = {}
@@ -649,6 +702,9 @@ def run():
                 save_alert_history(history)
                 sent={x["m"] for x in hits}
                 pending=[x for x in pending if x["m"] not in sent]
+        if now >= next_report_check:
+            send_quiet_report(signal_db,now,lambda msg:send(token,chat,msg))
+            next_report_check=now+60
         # Unsent observations expire instead of being delivered late.
         pending=pending[:100]
         offsets={p:v for p,v in offsets.items() if p.exists() and
