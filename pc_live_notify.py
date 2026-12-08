@@ -113,6 +113,38 @@ def paper_levels(ask,bid,ceiling,support):
         return None
     return dict(entry=ask,upper=hi,stop=stop,t1=t1,t2=t2)
 
+def volume_pattern(record):
+    # The producer writes recent samples before older samples.
+    points = sorted((x["at"], x["mid"]) for x in record.get("context", [])
+                    if isinstance(x, dict) and finite(x.get("at"))
+                    and finite(x.get("mid")) and x["mid"] > 0)
+    if (len(points) < 5 or points[-1][0] != record["at"]
+            or any(not 0 < b[0]-a[0] <= 20 for a,b in zip(points, points[1:]))):
+        return "unclear"
+    prices = [p for _, p in points]
+    low = prices[0]
+    peak = low
+    faded = False
+    for price in prices[1:]:
+        if price < low:
+            low = peak = price
+            continue
+        peak = max(peak, price)
+        if peak >= low * 1.03 and price <= peak * .99:
+            faded = True
+    if faded and prices[-1] <= max(prices) * .99:
+        return "fade"
+    # Require a low, bounce, pullback above that low, and recovery in order.
+    bottom = min(prices)
+    after_low = prices[prices.index(bottom)+1:-1]
+    if after_low and prices[-1] <= bottom * 1.025:
+        peak = max(after_low)
+        pullback = after_low[after_low.index(peak)+1:]
+        if (pullback and peak >= bottom * 1.005 and bottom <= min(pullback) <= peak * .997
+                and prices[-1] > min(pullback) and prices[-1] > prices[-2]):
+            return "retest"
+    return "sideways" if max(prices)/bottom <= 1.005 else "unclear"
+
 def select(records,now):
     """Research-only early observations, never raw shock or sell signals."""
     selected=[]
@@ -122,6 +154,15 @@ def select(records,now):
             if r["kind"]!="observation" or m in EXCLUDED or not 0<=now-at<=MAX_AGE:
                 continue
             labels=set(r.get("labels",[]))
+            if not 0<=now-q["at"]<=MAX_AGE: continue
+            ratio = r.get("cash_ratio")
+            pattern = volume_pattern(r) if finite(ratio) and ratio >= 1.5 else None
+            if pattern == "fade":
+                ask = q["ask"]
+                if finite(ask) and ask > 0:
+                    selected.append(dict(m=m,at=at,ask=ask,ceiling=ask,stage=1,score=0,
+                                         pattern=pattern,levels=None,episode=None))
+                continue
             if labels & {"down3_short_window","sell_pressure_resilience_proxy"}: continue
             episodes=set(r.get("entry_episodes",[])) & {"early_entry_ready","breakout_continuation"}
             breakout="breakout_continuation" in episodes
@@ -131,7 +172,6 @@ def select(records,now):
             if not all(finite(x) for x in (ask,bid,spread,buy,move,low)): continue
             if not (0<low<=ask and 0<bid<=ask and 0<=spread<=.004 and .55<=buy<=1 and -.003<=move<=.025): continue
             if not breakout and (ask/low>1.025 or move>.02 or "up3_short_window" in labels): continue
-            if not 0<=now-q["at"]<=MAX_AGE: continue
             reversal=finite(old) and 0<=old<=1 and buy-old>=.15
             volume=finite(ratio) and ratio>=1.5
             if not (reversal or volume): continue
@@ -145,11 +185,14 @@ def select(records,now):
                 if not 0<1-stop*.9995/(ask*1.0005)<=.025: continue
                 stage=2
             elif episodes and stage!=2: episodes=set()
+            if volume and not breakout and pattern != "retest":
+                stage = 1
+                episodes = set()
             score=buy+(.2 if reversal else 0)+(.2 if volume else 0)
             ceiling=min(ask*1.005,(r["recent_support"]*.995*.9995/(1.0005*.975)) if breakout else low*1.025)
             if ceiling<ask: continue
             selected.append(dict(m=m,at=at,ask=ask,ceiling=ceiling,buy=buy,move=move,
-                stage=stage,score=score,labels=[x for x in sorted(labels) if x in EARLY_LABELS],
+                stage=stage,score=score,pattern=pattern,labels=[x for x in sorted(labels) if x in EARLY_LABELS],
                 levels=paper_levels(ask,bid,ceiling,r["recent_support"] if breakout else low),
                 episode=r.get("id") if episodes and stage==2 else None,breakout=breakout,
                 entry_features={"buy":buy,"previous_buy":old if finite(old) else None,
@@ -187,6 +230,17 @@ def message(selected,names=None):
         title=("급등 후 추가 상승 조건 (모의 후보)" if a.get("breakout") else
                "새로운 진입 조건 재포착 (모의 후보)" if a["upgrade"] else
                "강한 진입 조건 (모의 후보)" if a["stage"]==2 else "초기 매집 추정")
+        pattern = a.get("pattern")
+        if pattern == "fade":
+            lines.append(coin_label(a["m"], names)+" | 급등 후 고점 밀림 · 추격매수 제외")
+            continue
+        if pattern and not a.get("breakout"):
+            title = {"sideways":"횡보 중 거래대금 증가", "unclear":"거래대금 증가 · 방향 미확인",
+                     "retest":"저점 반등 후 눌림 지지"}[pattern]
+            if a["stage"] == 1 or not a.get("levels"):
+                lines.append(coin_label(a["m"], names)+" | "+title+" · 관찰만")
+                continue
+            title += " · 모의 진입 후보"
         lev=a.get("levels")
         status="모의 진입 조건 충족" if lev and a["stage"]==2 else "대기"
         def price(p): return f"{p:,.8f}".rstrip("0").rstrip(".")
@@ -509,6 +563,13 @@ def run():
         now=time.time()
         history=[x for x in history if 0<=now-x["at"]<=COOLDOWN]
         pending=[x for x in pending if 0<=now-x["at"]<=MAX_AGE]+select(records,now)
+        fades = {}
+        for item in pending:
+            if item.get("pattern") == "fade":
+                fades[item["m"]] = max(fades.get(item["m"], 0), item["at"])
+        pending = [item for item in pending if item["m"] not in fades or
+                   item["at"] > fades[item["m"]] or
+                   (item["at"] == fades[item["m"]] and item.get("pattern") == "fade")]
         pending.sort(key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
         hits=eligible(pending,history,now)
         if hits:
@@ -539,6 +600,7 @@ def selftest():
     import tempfile
     row={"records":[{"kind":"observation","m":"KRW-TEST","at":100,
          "labels":["buy_flow_reversal","early_volume_turn"],"quote":{"ask":100,"bid":99.8,"spread":.002,"at":100},
+         "context":[{"at":at,"mid":mid} for at,mid in zip((60,70,80,90,100),(99,99.6,100,99.5,99.8))],
          "move":.01,"recent_buy":.65,"previous_buy":.40,"cash_ratio":2,"low_proxy":99}]}
     payload=gzip.compress((json.dumps(row)+"\n").encode())
     with tempfile.TemporaryDirectory() as d:
@@ -577,7 +639,12 @@ def selftest():
     assert paper_levels(100,99.8,100.5,94) is None
     sample=message([dict(hits[0],levels=lev)])
     assert all(x in sample for x in ("추천 매수가","1차 목표가","2차 목표가","손절가","추격 금지","모의 진입 조건 충족"))
-    assert "대기" in message([dict(hits[0],levels=None)])
+    assert "관찰만" in message([dict(hits[0],levels=None)])
+    for path, title in (((100,100.1,100,100,100),"횡보"),((100,102,104,103,102),"추격매수 제외")):
+        record = dict(base, context=[dict(at=t,mid=p) for t,p in zip((60,70,80,90,100),path)])
+        items = eligible(select([record],101),[],101)
+        assert items[0]["stage"] == 1 and title in message(items) and "추천 매수가" not in message(items)
+    assert "저점 반등 후 눌림 지지" in sample
     with tempfile.TemporaryDirectory() as d:
         db_path = Path(d)/"tracking.sqlite3"
         db = tracking_db(db_path)
