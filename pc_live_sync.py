@@ -89,6 +89,21 @@ def collect(s, day, rows):
                     z["up5"]+=int(v>=.05)
                     z["down3"]+=int(v<=-.03)
                     z["sum_net"]+=v
+                    if label not in {"buy_flow_reversal","early_volume_turn","early_entry_ready","prebreakout_flow","control"}: continue
+                    path=r.get("path")
+                    if not isinstance(path,dict): continue
+                    a=b.setdefault("reversal_paths",{}).setdefault(key,{"n":0,"gap":0,"max_net_sum":0.0,"min_net_sum":0.0,"t1_first":{},"t2_first":{}})
+                    a["n"]+=1
+                    if path.get("gap"):
+                        a["gap"]+=1
+                        continue
+                    for field in ("max_net","min_net"):
+                        value=path.get(field)
+                        if ind.number(value): a[field+"_sum"]+=value
+                    for field in ("t1_first","t2_first"):
+                        value=path.get(field)
+                        if value in ("target","stop","neither"):
+                            a[field][value]=a[field].get(value,0)+1
 
 def refresh(s):
     cutoff=(datetime.now(timezone.utc)-timedelta(days=6)).strftime("%Y%m%d")
