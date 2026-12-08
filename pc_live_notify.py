@@ -201,6 +201,64 @@ def select(records,now):
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
 
+def paper_candidate(item):
+    if item.get("stage") != 2 or not item.get("levels"):
+        return None
+    if item.get("breakout"):
+        return "breakout"
+    if item.get("pattern") == "retest":
+        return "retest"
+    return None
+
+
+def screen_candidates(db, candidates, now):
+    approved = []
+    for item in candidates:
+        setup = paper_candidate(item)
+        if not setup:
+            continue
+        market = item["m"]
+        lev = item["levels"]
+        with db:
+            # One independent observation per market/setup per six hours.
+            db.execute("""INSERT INTO recommendation_trials
+                (market,setup,at,entry,target,stop) SELECT ?,?,?,?,?,?
+                WHERE NOT EXISTS (SELECT 1 FROM recommendation_trials
+                WHERE market=? AND setup=? AND at>=?)""",
+                (market,setup,item["at"],lev["entry"],lev["t1"],lev["stop"],
+                 market,setup,item["at"]-COOLDOWN))
+        # Use fully elapsed cohorts so fast wins cannot qualify ahead of losses.
+        row = db.execute("""SELECT count(*),count(result),avg(result),
+                 sum(CASE WHEN result>0 THEN 1 ELSE 0 END),sum(hit)
+                 FROM recommendation_trials WHERE setup=? AND at BETWEEN ? AND ?""",
+                 (setup,now-30*86400,now-86400-60)).fetchone()
+        n, closed, avg, wins, hits = row
+        if closed < 30 or closed < .9*n or avg <= 0:
+            continue
+        p = wins/n
+        k = 1.96
+        lower = (p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
+        if p >= .60 and lower >= .50 and hits/n >= .50:
+            approved.append(dict(item,evidence=(closed,wins/closed,avg)))
+    return approved
+
+
+def advance_recommendation_trials(db, market, at, bid):
+    for trial in db.execute("""SELECT rowid,at,entry,target,stop,coalesce(last_seen,at) FROM recommendation_trials
+            WHERE market=? AND result IS NULL AND hit IS NULL AND at<? AND at>=?""",
+            (market,at,at-86400-60)).fetchall():
+        key, started, entry, target, stop, seen = trial
+        if at-seen > 90:
+            db.execute("UPDATE recommendation_trials SET hit=0 WHERE rowid=?", (key,))
+            continue
+        expired = at >= started+86400
+        if expired or bid >= target or bid <= stop:
+            db.execute("UPDATE recommendation_trials SET result=?,hit=? WHERE rowid=?",
+                       (net(entry,bid),int(not expired and bid>=target),key))
+        elif at-seen >= 20:
+            db.execute("UPDATE recommendation_trials SET last_seen=? WHERE rowid=?", (at,key))
+
+
 def eligible(selected,history,now):
     recent=[x for x in history if 0<=now-x["at"]<=COOLDOWN]
     latest={}
@@ -225,7 +283,7 @@ def eligible(selected,history,now):
 
 def message(selected,names=None):
     names=names or {}
-    lines=["[PC 실시간 관심 후보] 검증 부족"]
+    lines=["[PC 실시간 모의 후보]"]
     for a in selected:
         title=("급등 후 추가 상승 조건 (모의 후보)" if a.get("breakout") else
                "새로운 진입 조건 재포착 (모의 후보)" if a["upgrade"] else
@@ -245,6 +303,9 @@ def message(selected,names=None):
         status="모의 진입 조건 충족" if lev and a["stage"]==2 else "대기"
         def price(p): return f"{p:,.8f}".rstrip("0").rstrip(".")
         block=coin_label(a["m"],names)+" | "+title+"\n상태: "+status
+        if a.get("evidence"):
+            n, win, avg = a["evidence"]
+            block += f"\n유사 모의 {n}건 · 수익 마감 {win:.0%} · 평균 순수익 {avg:+.2%}"
         if lev:
             p=lev["entry"]; hi=lev["upper"]
             label="추천 매수가 (모의)" if a["stage"]==2 else "관찰 가격대 (모의)"
@@ -302,6 +363,11 @@ def tracking_db(path):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS recommendation_trials(
+            market TEXT,setup TEXT,at REAL,entry REAL,target REAL,stop REAL,result REAL,hit INTEGER,last_seen REAL,
+            PRIMARY KEY(market,setup,at));
+        CREATE INDEX IF NOT EXISTS trial_cohorts ON recommendation_trials(setup,at);
+        CREATE INDEX IF NOT EXISTS trial_active ON recommendation_trials(market,at) WHERE result IS NULL;
         CREATE TABLE IF NOT EXISTS signals (
             id TEXT PRIMARY KEY, market TEXT NOT NULL, started REAL NOT NULL,
             entry REAL NOT NULL, t1 REAL NOT NULL, t2 REAL NOT NULL, stop REAL NOT NULL,
@@ -368,6 +434,7 @@ def advance_quote(db, market, at, bid):
     if not finite(bid) or bid <= 0 or not finite(at):
         return
     with db:
+        advance_recommendation_trials(db,market,at,bid)
         rows = db.execute("""SELECT * FROM signals WHERE market=? AND
             status IN ('active','rebound') AND started<=? AND last_at<=?""",
             (market,at,at)).fetchall()
@@ -463,7 +530,9 @@ def watch_quotes(path):
     while True:
         try:
             markets = lambda: tuple(r[0] for r in db.execute(
-                "SELECT DISTINCT market FROM signals WHERE status IN ('active','rebound') ORDER BY market"))
+                """SELECT market FROM signals WHERE status IN ('active','rebound') UNION
+                   SELECT market FROM recommendation_trials WHERE result IS NULL AND hit IS NULL AND at>=?
+                   ORDER BY market""",(time.time()-86400-60,)))
             expire_signals(db,time.time())
             if not markets():
                 time.sleep(.5)
@@ -523,7 +592,7 @@ def run():
     chat=(keyring.get_password(SERVICE,"telegram_chat_id") or "").strip()
     if not token or not chat:
         raise SystemExit("Telegram credentials missing")
-    if not send(token,chat,"PC 실시간 관심 후보 알림 시작 | 미검증 신호 선별 | 실제 주문 없음"):
+    if not send(token,chat,"PC 실시간 관심 후보 알림 시작 | 과거 모의 성과 기준 적용 | 실제 주문 없음"):
         raise SystemExit("Telegram startup test failed")
     started=time.time()
     health=ROOT.parent/"notifier-health.txt"
@@ -571,7 +640,7 @@ def run():
                    item["at"] > fades[item["m"]] or
                    (item["at"] == fades[item["m"]] and item.get("pattern") == "fade")]
         pending.sort(key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
-        hits=eligible(pending,history,now)
+        hits=eligible(screen_candidates(signal_db,pending,now),history,now)
         if hits:
             health_ok=send(token,chat,message(hits,names))
             if health_ok:
