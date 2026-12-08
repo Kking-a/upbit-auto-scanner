@@ -631,7 +631,7 @@ def compact_notification(ctx,compact,events):
     blocks=[x['text'] for x in compact if x['new']]
     # No ordinary hold, routine risk commentary, no-candidate or research pushes.
     alerts=compact_events([e for e in events if not e.startswith("실험 모의 ")
-        and any(k in e for k in ("청산","종료","손절","모의익절","2차 도달","조회 실패"))])
+        and not e.startswith("신규 모의 ") and any(k in e for k in ("청산","종료","손절","모의익절","2차 도달","조회 실패"))])
     if alerts: blocks.append("모의 보유 변동\n"+"\n".join(alerts))
     if not blocks: return ""
     return "V20 선별 알림 (모의)\n\n"+"\n\n".join(blocks)+"\n\n과거 통계이며 수익 보장 없음 · 실제 주문 없음"
@@ -765,7 +765,8 @@ def scan(tracking_receipts=None):
                 interest["ceiling"]=max(lev["entry"],tick_round(min(lev["upper"],k*lev["stop"]/.975,k*(lev["t2"]+2*lev["stop"])/3),False))
             fresh_interest.append(dict(a,at=time.time(),stage=2 if lev else 1,levels=interest,lev=lev))
         except Exception: continue
-    notify_entries.extend(select_interest(z,fresh_interest,priority_markets,time.time()))
+    # Record observation history; only evidence-qualified entries are pushed.
+    select_interest(z,fresh_interest,priority_markets,time.time())
     log=audit_state(z)
     log['scans'].append(dict(at=epoch,market_regime=ctx['regime'],market_trends=ctx.get('trends',{}),
         total=total,analyzed=analyzed,prequalified=len(ranked),selected=len(selected),qualified=qualified,
