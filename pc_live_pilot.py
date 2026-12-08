@@ -244,6 +244,36 @@ class PreShockStudy:
         prior_labels=self.signals.get(m,set()); new=set(labels)-prior_labels; self.signals[m]=set(labels)
         return events,sorted(new),features
 
+def reversal_trial(key, at, q, labels):
+    # Research only: fixed net thresholds, not a recommendation or a fill.
+    value=q["bid"]*(1-FEE)/(q["ask"]*(1+FEE))-1
+    return dict(id=key,at=at,ask=q["ask"],labels=labels,done=set(),
+                max_net=value,min_net=value,last_at=at,gap=False,
+                t1_at=None,t2_at=None,stop_at=None)
+
+def reversal_path(p, q):
+    at=q["at"]
+    if at<=p["last_at"]: return
+    if at-p["last_at"]>STEP*1.5: p["gap"]=True
+    value=q["bid"]*(1-FEE)/(p["ask"]*(1+FEE))-1
+    p["max_net"]=max(p["max_net"],value)
+    p["min_net"]=min(p["min_net"],value)
+    for key,hit in (("t1_at",value>=.03),("t2_at",value>=.05),("stop_at",value<=-.02)):
+        if hit and p[key] is None: p[key]=at
+    p["last_at"]=at
+
+def reversal_result(p):
+    # Observed sampled bid path only; gaps invalidate target-first inference.
+    stop=p["stop_at"]
+    def first(key):
+        t=p[key]
+        if p["gap"]: return "unknown_gap"
+        if t is None and stop is None: return "neither"
+        return "target" if t is not None and (stop is None or t<stop) else "stop"
+    return dict(max_net=p["max_net"],min_net=p["min_net"],gap=p["gap"],
+                t1_first=first("t1_at"),t2_first=first("t2_at"),
+                t1_at=p["t1_at"],t2_at=p["t2_at"],stop_at=stop)
+
 class Study:
     """Observation-only hypotheses; every outcome uses later bid and baseline ask."""
     def __init__(self):
@@ -285,20 +315,21 @@ class Study:
                 key=uuid.uuid4().hex
                 records.append(dict(kind="observation",id=key,m=m,at=end,labels=pre_labels,
                     quote=q,prebreakout_features=pre_features,move=(pre_features.get("300") or {}).get("move",0)))
-                self.pending[m].append(dict(id=key,at=end,ask=q["ask"],labels=pre_labels,done=set()))
+                self.pending[m].append(reversal_trial(key,end,q,pre_labels))
             hist = self.hist[m]
             prior = [x for x in hist if 0 < end-x["at"] <= 330]
             # Forward outcomes, with missing observations explicitly left missing.
             still = []
             for p in self.pending[m]:
                 elapsed = end-p["at"]
+                if elapsed<=3625: reversal_path(p,q)
                 for h in (60,300,900,1800,3600):
                     if h not in p["done"] and elapsed >= h:
                         p["done"].add(h)
                         ret = q["bid"]*(1-FEE)/(p["ask"]*(1+FEE))-1 if elapsed-h <= 25 else None
                         records.append({"kind":"outcome","id":p["id"],"m":m,"at":end,
                             "horizon_sec":h,"actual_sec":round(elapsed,1),"net":ret,
-                            "labels":p["labels"]})
+                            "labels":p["labels"],"path":reversal_result(p) if ret is not None else None})
                 if len(p["done"]) < 5:
                     still.append(p)
             self.pending[m] = still
@@ -368,7 +399,7 @@ class Study:
                         "quote":q,"recent_buy":new_buy,"previous_buy":old_buy,"cash_ratio":volume_ratio,
                         "move":move,"low_proxy":low,"context":recent+older,
                         "entry_episodes":entry_episodes,"recent_support":recent_low,"breakout_move":mid/base-1})
-                    self.pending[m].append({"id":key,"at":end,"ask":q["ask"],"labels":labels,"done":set()})
+                    self.pending[m].append(reversal_trial(key,end,q,labels))
             hist.append(q)
         # Expire inactive market tracking even when no more quotes arrive.
         for m, ps in list(self.pending.items()):
@@ -382,6 +413,14 @@ class Study:
         return records
 
 def selftest():
+    p=reversal_trial("test",0,{"ask":100,"bid":99.9},["buy_flow_reversal"])
+    reversal_path(p,{"at":10,"bid":104})
+    reversal_path(p,{"at":20,"bid":97})
+    result=reversal_result(p)
+    assert result["t1_first"]=="target" and result["t2_first"]=="stop"
+    assert result["max_net"]>.03 and result["min_net"]<-.02
+    reversal_path(p,{"at":50,"bid":106})
+    assert reversal_result(p)["t1_first"]=="unknown_gap"
     f={'cash_ratio':2,'buy':.7,'cash':4_000_000,'trades':30,'spread':.001,'move':.01,'range':.03,'buy_min_thirds':.61,'ask_refill_fraction':.9,'recovery_fraction':.6}
     assert {'persistent_buy_flow','ask_depth_refill_proxy','drawdown_recovery_proxy'}<=set(prebreakout_labels({'300':f}))
     assert 'persistent_buy_flow' not in prebreakout_labels({'300':dict(f,buy_min_thirds=.4)})
