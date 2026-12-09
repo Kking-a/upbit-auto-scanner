@@ -1,5 +1,5 @@
 {
-  "started_utc": "2026-12-09T22:32:37.372173+00:00",
+  "started_utc": "2026-12-09T23:42:03.567374+00:00",
   "completed": true,
   "mode": "paper_only",
   "strategies": [
@@ -20,15 +20,15 @@
   ],
   "counts": {
     "V17_original": {
-      "scans": 73,
+      "scans": 74,
       "open": 0,
       "closed": 0
     },
     "V18_relaxed": {
-      "scans": 73,
-      "open": 0,
+      "scans": 74,
+      "open": 1,
       "closed": 1
     }
   },
-  "finished_utc": "2026-12-09T22:33:07.471164+00:00"
+  "finished_utc": "2026-12-09T23:42:27.160368+00:00"
 }
