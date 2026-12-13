@@ -803,6 +803,13 @@ def scan(tracking_receipts=None):
                 # Freeze the original maximum acceptable ask for replay; do not chase.
                 k=(1-FEE5)/(1+FEE5)
                 ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
+                # Use the same fresh trend guard as the manual/missed-alert paths.
+                # Keep paper entries and all research even if publication is blocked.
+                blocked=alert_trend_reason(m,dict(lev2,upper=ceiling))
+                if blocked:
+                    counts["추천 직전 "+blocked]+=1
+                    evidence=None
+            if evidence:
                 z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence,episode=state.get("episode")))
                 note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
                 note+="\n유사 종료 "+str(evidence["n"])+"/"+str(evidence["cohort_n"])+"건 / 보수적 승률 "+format(evidence["wins"]/evidence["cohort_n"],".1%")+" / 종료 평균 "+format(evidence["avg"],"+.2%")
