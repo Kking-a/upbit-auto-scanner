@@ -50,14 +50,45 @@ jobs:
           a=dict(flow=dict(partial=False,n=25,buy=.75,net=.5),
                  chart=dict(ratio=2,obv=.4,rising=True,change=.01),spread=.002,market_regime="혼조")
           assert v20.strong_setup(a)
+          evidence_now=10*86400
           def outcome(i,good):
               return dict(a,exit_policy="confirmed_v2",strategy="simple5",market="KRW-TEST",
-                          exited_at=1000-i,net_return=.03 if good else -.02,first_exit=good)
-          def evidence(rows):
-              return v20.alert_evidence({"analysis_log":{"trades":rows}},a,1000)
+                          pair_id=str(i),entered_at=evidence_now-3*86400-i,
+                          exited_at=evidence_now-86400-i,net_return=.03 if good else -.02,first_exit=good)
+          def evidence(rows, opened=None):
+              return v20.alert_evidence({"analysis_log":{"trades":rows},
+                  "paper5":{"open":opened or {}}},a,evidence_now)
           assert not evidence([outcome(i,True) for i in range(29)])
           assert not evidence([outcome(i,i<5) for i in range(40)])
-          assert evidence([outcome(i,i<35) for i in range(40)])["n"]==40
+          good_rows=[outcome(i,i<35) for i in range(40)]
+          assert evidence(good_rows)["n"]==40
+          def policy(rows):
+              return v20.alert_policy({"analysis_log":{"trades":rows}},a,evidence_now)
+          assert policy([])["status"]=="provisional"
+          assert policy([outcome(i,False) for i in range(5)])["status"]=="hold"
+          assert policy([dict(outcome(i,True),net_return=.001) for i in range(10)])["status"]=="hold"
+          assert policy(good_rows)["status"]=="confirmed"
+          assert policy([outcome(i,i>=5) for i in range(40)])["status"]=="hold"
+          assert not evidence([dict(t,entered_at=evidence_now-3600,exited_at=evidence_now-10) for t in good_rows])
+          def unresolved(i):
+              return dict(strategy="simple5",exit_policy="confirmed_v2",pair_id="open"+str(i),
+                  audit=dict(a,market="KRW-OPEN"+str(i),entered_at=evidence_now-3*86400))
+          assert evidence(good_rows,{"u":unresolved(0)})["cohort_n"]==41
+          assert not evidence(good_rows,{str(i):unresolved(i) for i in range(5)})
+          hold_state={"analysis_log":{"trades":[outcome(i,False) for i in range(10)]}}
+          assert v20.alert_policy(hold_state,a,evidence_now)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=[]
+          assert v20.alert_policy(hold_state,a,evidence_now+86400)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=good_rows
+          assert v20.alert_policy(hold_state,a,evidence_now)["status"]=="hold"
+          recovery_now=evidence_now+5*86400
+          fresh=[dict(outcome(100+i,True),entered_at=evidence_now+86400+i,
+                      exited_at=evidence_now+2*86400+i) for i in range(10)]
+          hold_state["analysis_log"]["trades"]=good_rows+fresh[:9]
+          assert v20.alert_policy(hold_state,a,recovery_now)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=good_rows+fresh
+          assert v20.alert_policy(hold_state,a,recovery_now)["status"]=="confirmed"
+          assert not hold_state["adaptive_holds_v1"]
           assert "없음" in v20.missed_alerts({})
           # Interest alerts must never bypass risk filters or flood the chat.
           chart=dict(m="KRW-TEST",cash=20_000_000,ratio=1.5,change=.005,rising=True,obv=.2,px=1000,vwap=1000,support=980)
@@ -108,7 +139,7 @@ jobs:
           assert not v20.assess_candidate(jump,strong_flow,quote,dict(regime="급락"))[0]
           breakout=dict(a,setup="breakout5",chart=dict(a["chart"],ratio=3,change=.06))
           assert v20.strong_setup(breakout)
-          assert not v20.alert_evidence({"analysis_log":{"trades":[outcome(i,True) for i in range(40)]}},breakout,1000)
+          assert not v20.alert_evidence({"analysis_log":{"trades":[outcome(i,True) for i in range(40)]}},breakout,evidence_now)
           print("PC fallback, selective, interest, new episodes and breakout checks passed")
           PY
 

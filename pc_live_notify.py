@@ -306,6 +306,49 @@ def paper_candidate(item):
     return None
 
 
+def adaptive_policy(n, results, hits):
+    """Provisional paper candidates only; re-evaluate on each matured cohort."""
+    closed=len(results)
+    if n<closed or (n>=10 and closed<.9*n):
+        return "hold"
+    # Extra 0.1% per side is a stress assumption, not measured execution cost.
+    stressed=[(1+x)*.999/1.001-1 for x in results]
+    if (closed>=10 and sum(stressed)/closed<=0) or (closed>=5 and all(x<0 for x in stressed[-5:])):
+        return "hold"
+    if closed>=30 and closed>=.9*n and sum(stressed)/closed>0:
+        wins=sum(x>0 for x in stressed)
+        p=wins/n
+        k=1.96
+        lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
+        if p>=.60 and lower>=.50 and hits/n>=.50:
+            return "confirmed"
+    return "provisional"
+
+
+def persistent_policy(db, setup, now, rows):
+    """Keep holds across restarts and rolling-window expiry."""
+    results=[row[0] for row in rows if finite(row[0])]
+    hits=sum(row[1]==1 for row in rows if finite(row[0]))
+    status=adaptive_policy(len(rows),results,hits)
+    with db:
+        previous=db.execute("SELECT held_at FROM recommendation_holds WHERE setup=?",(setup,)).fetchone()
+        if status=="hold":
+            db.execute("INSERT OR IGNORE INTO recommendation_holds(setup,held_at) VALUES(?,?)",(setup,now))
+            return "hold"
+        if previous:
+            fresh=[row for row in rows if row[2]>previous[0]]
+            fresh_results=[row[0] for row in fresh if finite(row[0])]
+            stressed=[(1+x)*.999/1.001-1 for x in fresh_results]
+            recovery=(len(stressed)>=10 and len(stressed)>=.9*len(fresh)
+                      and sum(stressed)/len(stressed)>0
+                      and sum(x>0 for x in stressed)>=.60*len(fresh)
+                      and not all(x<0 for x in stressed[-5:]))
+            if status!="confirmed" or not recovery:
+                return "hold"
+            db.execute("DELETE FROM recommendation_holds WHERE setup=?",(setup,))
+    return status
+
+
 def screen_candidates(db, candidates, now):
     approved = []
     for item in candidates:
@@ -322,19 +365,16 @@ def screen_candidates(db, candidates, now):
                 WHERE market=? AND setup=? AND at>=?)""",
                 (market,setup,item["at"],lev["entry"],lev["t1"],lev["stop"],
                  market,setup,item["at"]-COOLDOWN))
-        # Use fully elapsed cohorts so fast wins cannot qualify ahead of losses.
-        row = db.execute("""SELECT count(*),count(result),avg(result),
-                 sum(CASE WHEN result>0 THEN 1 ELSE 0 END),sum(hit)
-                 FROM recommendation_trials WHERE setup=? AND at BETWEEN ? AND ?""",
-                 (setup,now-30*86400,now-86400-60)).fetchone()
-        n, closed, avg, wins, hits = row
-        if closed < 30 or closed < .9*n or avg <= 0:
+        rows=db.execute("""SELECT result,hit,at FROM recommendation_trials
+                 WHERE setup=? AND at BETWEEN ? AND ? ORDER BY at,rowid""",
+                 (setup,now-30*86400,now-86400-60)).fetchall()
+        results=[row[0] for row in rows if finite(row[0])]
+        hits=sum(row[1]==1 for row in rows if finite(row[0]))
+        policy=persistent_policy(db,setup,now,rows)
+        if policy=="hold":
             continue
-        p = wins/n
-        k = 1.96
-        lower = (p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
-        if p >= .60 and lower >= .50 and hits/n >= .50:
-            approved.append(dict(item,evidence=(closed,wins/closed,avg)))
+        evidence=(len(results),sum(x>0 for x in results)/len(results),sum(results)/len(results)) if results else None
+        approved.append(dict(item,evidence=evidence,policy=policy,cohort_n=len(rows)))
     return approved
 
 
@@ -359,6 +399,7 @@ def eligible(selected,history,now):
     latest={}
     for x in recent: latest[x["m"]]=x
     remaining=max(0,HOURLY_CAP-sum(now-x["at"]<3600 for x in recent))
+    provisional_left=max(0,1-sum(now-x["at"]<3600 and x.get("policy")=="provisional" for x in recent))
     result=[]
     for a in selected:
         if len(result)>=2: break
@@ -369,9 +410,12 @@ def eligible(selected,history,now):
         fresh_episode=bool(a.get("episode") and (not prev or a["episode"]!=prev.get("episode"))
             and (not prev or now-prev["at"]>=60))
         if prev and not upgrade and not fresh_episode: continue
+        if a.get("policy")=="provisional":
+            if provisional_left<=0 or remaining<=0: continue
+            provisional_left-=1
         if remaining<=0 and not fresh_episode: continue
         item=dict(a,upgrade=upgrade or bool(prev and fresh_episode))
-        if not fresh_episode: remaining-=1
+        if not fresh_episode or a.get("policy")=="provisional": remaining-=1
         result.append(item)
         latest[a["m"]]=item
     return result
@@ -397,13 +441,16 @@ def message(selected,names=None):
         lev=a.get("levels")
         status="모의 진입 조건 충족" if lev and a["stage"]==2 else "대기"
         def price(p): return f"{p:,.8f}".rstrip("0").rstrip(".")
+        provisional=a.get("policy")=="provisional"
+        if provisional: status="조건부 모의 추천 · 검증 중 (실제 진입 보류)"
         block=coin_label(a["m"],names)+" | "+title+"\n상태: "+status
+        if provisional: block+="\n검증 표본 부족/기준 미달 · 손실 누적 시 자동 보류"
         if a.get("evidence"):
             n, win, avg = a["evidence"]
             block += f"\n유사 모의 {n}건 · 수익 마감 {win:.0%} · 평균 순수익 {avg:+.2%}"
         if lev:
             p=lev["entry"]; hi=lev["upper"]
-            label="추천 매수가 (모의)" if a["stage"]==2 else "관찰 가격대 (모의)"
+            label="조건부 모의 진입가" if provisional else "추천 매수가 (모의)" if a["stage"]==2 else "관찰 가격대 (모의)"
             zone=price(p)+"~"+price(hi) if hi>p else price(p)
             block+="\n"+label+": "+zone+"원"
             for key,label in (("t1","1차 목표가"),("t2","2차 목표가"),("stop","손절가")):
@@ -464,6 +511,7 @@ def tracking_db(path):
         CREATE TABLE IF NOT EXISTS recommendation_trials(
             market TEXT,setup TEXT,at REAL,entry REAL,target REAL,stop REAL,result REAL,hit INTEGER,last_seen REAL,
             PRIMARY KEY(market,setup,at));
+        CREATE TABLE IF NOT EXISTS recommendation_holds(setup TEXT PRIMARY KEY,held_at REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS trial_cohorts ON recommendation_trials(setup,at);
         CREATE INDEX IF NOT EXISTS trial_active ON recommendation_trials(market,at) WHERE result IS NULL;
         CREATE TABLE IF NOT EXISTS signals (
@@ -835,7 +883,7 @@ def run():
             health_ok=send(token,chat,message(hits,names))
             if health_ok:
                 register_signals(signal_db,hits,time.time())
-                history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"],episode=x.get("episode")) for x in hits)
+                history.extend(dict(m=x["m"],at=time.time(),stage=x["stage"],ceiling=x["ceiling"],episode=x.get("episode"),policy=x.get("policy")) for x in hits)
                 save_alert_history(history)
                 sent={x["m"] for x in hits}
                 pending=[x for x in pending if x["m"] not in sent]
@@ -954,6 +1002,27 @@ def selftest():
     fade=[100]*20+[101,103,105,104,103.8,103.5,103,102.8,102.5,102]
     assert trend_rejection(fade,fade,fade,101.5) is not None
     assert trend_rejection([100],[100],[100],100)=="data"
+    with tempfile.TemporaryDirectory() as d:
+        path=Path(d)/"hold.sqlite3"
+        db=tracking_db(path)
+        assert persistent_policy(db,"retest",100,[(-.01,0,90)]*10)=="hold"
+        db.close()
+        db=tracking_db(path)
+        assert persistent_policy(db,"retest",200,[])=="hold"
+        assert persistent_policy(db,"breakout",200,[])=="provisional"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*40)=="hold"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*30+[(.03,1,110)]*9)=="hold"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*30+[(.03,1,110)]*10)=="confirmed"
+        assert not db.execute("SELECT 1 FROM recommendation_holds WHERE setup='retest'").fetchone()
+        db.close()
+    assert adaptive_policy(0,[],0)=="provisional"
+    assert adaptive_policy(10,[-.01]*10,0)=="hold"
+    assert adaptive_policy(5,[-.01]*5,0)=="hold"
+    assert adaptive_policy(20,[.02]*10,10)=="hold"
+    assert adaptive_policy(40,[.03]*35+[-.01]*5,35)=="hold"
+    assert adaptive_policy(40,[-.01]*5+[.03]*35,35)=="confirmed"
+    assert adaptive_policy(10,[.001]*10,10)=="hold"
+    assert "조건부 모의 추천" in message([dict(hits[0],levels=lev,policy="provisional")])
     print("Notifier and V20 signal tracking self-test OK")
 
 if __name__=="__main__":
