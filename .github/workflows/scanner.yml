@@ -75,6 +75,20 @@ jobs:
                   audit=dict(a,market="KRW-OPEN"+str(i),entered_at=evidence_now-3*86400))
           assert evidence(good_rows,{"u":unresolved(0)})["cohort_n"]==41
           assert not evidence(good_rows,{str(i):unresolved(i) for i in range(5)})
+          hold_state={"analysis_log":{"trades":[outcome(i,False) for i in range(10)]}}
+          assert v20.alert_policy(hold_state,a,evidence_now)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=[]
+          assert v20.alert_policy(hold_state,a,evidence_now+86400)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=good_rows
+          assert v20.alert_policy(hold_state,a,evidence_now)["status"]=="hold"
+          recovery_now=evidence_now+5*86400
+          fresh=[dict(outcome(100+i,True),entered_at=evidence_now+86400+i,
+                      exited_at=evidence_now+2*86400+i) for i in range(10)]
+          hold_state["analysis_log"]["trades"]=good_rows+fresh[:9]
+          assert v20.alert_policy(hold_state,a,recovery_now)["status"]=="hold"
+          hold_state["analysis_log"]["trades"]=good_rows+fresh
+          assert v20.alert_policy(hold_state,a,recovery_now)["status"]=="confirmed"
+          assert not hold_state["adaptive_holds_v1"]
           assert "없음" in v20.missed_alerts({})
           # Interest alerts must never bypass risk filters or flood the chat.
           chart=dict(m="KRW-TEST",cash=20_000_000,ratio=1.5,change=.005,rising=True,obv=.2,px=1000,vwap=1000,support=980)
