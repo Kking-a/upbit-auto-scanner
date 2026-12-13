@@ -517,16 +517,39 @@ def alert_policy(z,a,now):
     wins=sum(x>0 for x in stressed)
     hit=sum(bool(t.get('first_exit')) for t in completed)/n if n else 0
     result=dict(n=count,cohort_n=n,wins=wins,avg=avg,stress_avg=stress_avg,first_rate=hit)
+    holds=z.setdefault("adaptive_holds_v1",{})
+    key=setup+":"+str(a.get("market_regime"))
+    reason=None
     if n>=10 and count<.9*n:
-        return dict(result,status="hold",reason="검증 완료율 부족")
-    if (count>=10 and stress_avg<=0) or (count>=5 and all(x<0 for x in stressed[-5:])):
-        return dict(result,status="hold",reason="비용 반영 평균 손실 또는 최근 5건 연속 손실")
+        reason="검증 완료율 부족"
+    elif (count>=10 and stress_avg<=0) or (count>=5 and all(x<0 for x in stressed[-5:])):
+        reason="비용 반영 평균 손실 또는 최근 5건 연속 손실"
+    if reason:
+        holds.setdefault(key,{"held_at":now,"reason":reason})
+        return dict(result,status="hold",reason=reason)
+    confirmed=False
     if count>=30 and count>=.9*n and stress_avg>0:
         p=wins/n
         k=1.96
         lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
-        if p>=.60 and lower>=.50 and hit>=.50:
-            return dict(result,status="confirmed",reason="통계 기준 충족")
+        confirmed=p>=.60 and lower>=.50 and hit>=.50
+    if key in holds:
+        held_at=holds[key]["held_at"]
+        fresh=[t for t in completed if t["entered_at"]>held_at]
+        fresh_n=sum(t["entered_at"]>held_at for t in cohort)
+        fresh_n+=sum(1 for p in z.get("paper5",{}).get("open",{}).values()
+                     if p.get("pair_id") not in closed_ids
+                     and eligible(p.get("audit",{}),p.get("strategy"),p.get("exit_policy"))
+                     and p["audit"]["entered_at"]>held_at)
+        new_stress=[(1+t["net_return"])*.999/1.001-1 for t in fresh]
+        recovery=(len(new_stress)>=10 and len(new_stress)>=.9*fresh_n
+                  and st.mean(new_stress)>0 and sum(x>0 for x in new_stress)>=.60*fresh_n
+                  and not all(x<0 for x in new_stress[-5:]))
+        if not (confirmed and recovery):
+            return dict(result,status="hold",reason="보류 유지 · 신규 회복 검증 부족")
+        del holds[key]
+    if confirmed:
+        return dict(result,status="confirmed",reason="통계 기준 충족")
     return dict(result,status="provisional",reason="조건부 모의 후보 · 검증 중")
 
 def alert_evidence(z,a,now):
