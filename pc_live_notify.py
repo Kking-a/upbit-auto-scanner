@@ -201,6 +201,101 @@ def select(records,now):
         except (KeyError,TypeError,ValueError,ArithmeticError): continue
     return sorted(selected,key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
 
+def trend_rejection(closes, highs, lows, mid):
+    """Provisional alert-only gate: completed 1m candles and current midpoint."""
+    if (min(len(closes),len(highs),len(lows)) < 30
+            or not all(finite(x) and x > 0 for x in list(closes)+list(highs)+list(lows)+[mid])):
+        return "data"
+    r1,r5,r15,r30 = (mid/closes[-n]-1 for n in (1,5,15,30))
+    lower = max(highs[-3:]) < max(highs[-6:-3]) and min(lows[-3:]) < min(lows[-6:-3])
+    if r1 <= -.003 and (r5 <= -.005 or lower):
+        return "short_down"
+    if lower and r5 < 0 and mid < closes[-1]:
+        return "lower_high_low"
+    if r15 <= -.01 and r30 <= -.015 and r5 < 0 and r1 <= 0:
+        return "multi_down"
+    bottom=lows[-30]
+    surged_peak=0
+    for lo,hi in zip(lows[-29:],highs[-29:]):
+        if hi>=bottom*1.03:
+            surged_peak=max(surged_peak,hi)
+        bottom=min(bottom,lo)
+    if surged_peak and mid<=surged_peak*.99 and r1<=0 and r5<0:
+        return "surge_fade"
+    return None
+
+
+def fresh_market(market, session):
+    """Public data only, no order API."""
+    base="https://api.upbit.com/v1/"
+    r=session.get(base+"candles/minutes/1",params={"market":market,"count":40},timeout=4)
+    r.raise_for_status()
+    by={int(datetime.fromisoformat(x["candle_date_time_utc"]).replace(tzinfo=timezone.utc).timestamp()//60):x
+        for x in r.json()}
+    r=session.get(base+"orderbook",params={"markets":market},timeout=4)
+    r.raise_for_status()
+    book=r.json()[0]
+    now=time.time()
+    u=book["orderbook_units"][0]
+    ask,bid=float(u["ask_price"]),float(u["bid_price"])
+    if not (0<bid<=ask and 0<=now-book["timestamp"]/1000<=15):
+        raise ValueError("stale or invalid book")
+    end=int(now//60)
+    if not all(t in by for t in (end-1,end-2,end-3,end-4,end-5,end-6,end-15,end-30)):
+        raise ValueError("missing trend candles")
+    rows=[]
+    last=None
+    gap=0
+    for t in range(end-30,end):
+        if t in by:
+            x=by[t]
+            last=float(x["trade_price"])
+            rows.append((last,float(x["high_price"]),float(x["low_price"])))
+            gap=0
+        else:
+            gap+=1
+            if last is None or gap>2:
+                raise ValueError("missing trend candles")
+            rows.append((last,last,last))
+    return ask,bid,trend_rejection(*zip(*rows),(ask+bid)/2)
+
+
+def recheck_alert(item, session):
+    """Fail closed for notifications only; research and trials continue."""
+    try:
+        if not 0<=time.time()-item["at"]<=MAX_AGE:
+            return False
+        ask,bid,reason=fresh_market(item["m"],session)
+        lev=item["levels"]
+        if reason or not lev["stop"]<bid<=ask<=min(lev["upper"],item["ceiling"]):
+            return False
+        if (ask-bid)/((ask+bid)/2)>.003:
+            return False
+        r=session.get("https://api.upbit.com/v1/trades/ticks",
+                      params={"market":item["m"],"count":100},timeout=4)
+        r.raise_for_status()
+        now=time.time()
+        trades={str(t["sequential_id"]):t for t in r.json()
+                if 0<=now-t["timestamp"]/1000<=60 and t["ask_bid"] in ("BID","ASK")}
+        if len(trades)<10 or now-max(t["timestamp"] for t in trades.values())/1000>15:
+            return False
+        cash=[(float(t["trade_price"])*float(t["trade_volume"]),t["ask_bid"]) for t in trades.values()]
+        total=sum(x for x,_ in cash)
+        buy=sum(x for x,side in cash if side=="BID")/total if total>0 else 0
+        minimum=.70 if item.get("breakout") else .55
+        if buy<minimum or buy<item.get("buy",minimum)-.15:
+            return False
+        r=session.get("https://api.upbit.com/v1/orderbook",params={"markets":item["m"]},timeout=4)
+        r.raise_for_status()
+        b=r.json()[0]; u=b["orderbook_units"][0]
+        a,d=float(u["ask_price"]),float(u["bid_price"])
+        return (0<=time.time()-item["at"]<=MAX_AGE and 0<=time.time()-b["timestamp"]/1000<=15
+                and lev["stop"]<d<=a<=min(lev["upper"],item["ceiling"])
+                and d>=bid*.997 and (a-d)/((a+d)/2)<=.003)
+    except Exception:
+        return False
+
+
 def paper_candidate(item):
     if item.get("stage") != 2 or not item.get("levels"):
         return None
@@ -567,9 +662,46 @@ def watch_quotes(path):
             time.sleep(2)
 
 
+def watch_alert_trends(path):
+    """Invalidate new entry guidance, preserving original paper outcome tracking."""
+    db=tracking_db(path)
+    session=requests.Session()
+    previous={}
+    while True:
+        try:
+            rows=db.execute("""SELECT s.* FROM signals s WHERE s.status='active'
+                AND s.started>? AND s.first_hit=0 AND NOT EXISTS
+                (SELECT 1 FROM notices n WHERE n.signal=s.id AND n.kind='invalidated')
+                ORDER BY s.started DESC""",(time.time()-SIGNAL_LIFETIME,)).fetchall()
+            groups={}
+            for row in rows:
+                groups.setdefault(row["market"],[]).append(row)
+            current={}
+            for market,items in groups.items():
+                try:
+                    _,bid,reason=fresh_market(market,session)
+                    if reason and reason!="data":
+                        for row in items:
+                            key=row["id"]
+                            if key in previous and time.time()-previous[key]<=180:
+                                with db:
+                                    fresh=db.execute("SELECT status,first_hit FROM signals WHERE id=?",(key,)).fetchone()
+                                    if fresh and fresh["status"]=="active" and not fresh["first_hit"]:
+                                        notice(db,row,"invalidated",time.time(),bid)
+                            else:
+                                current[key]=time.time()
+                except Exception:
+                    pass
+                time.sleep(.2)
+            previous=current
+        except Exception:
+            previous={}
+        time.sleep(60)
+
+
 def deliver_notices(path,token,chat):
     db = tracking_db(path)
-    labels = {"t1":"1차 목표가 도달","t2":"2차 목표가 도달","stop":"손절가 도달","expired":"추천 신호 만료"}
+    labels = {"t1":"1차 목표가 도달","t2":"2차 목표가 도달","stop":"손절가 도달","expired":"추천 신호 만료","invalidated":"하락 전환 확인 · 신규 진입 추천 취소 (모의 추적 유지)"}
     while True:
         expire_signals(db,time.time())
         row = db.execute("""SELECT n.*,s.market,s.started,s.entry,s.t1,s.t2,s.stop FROM notices n
@@ -580,7 +712,10 @@ def deliver_notices(path,token,chat):
         source = "V20" if row["signal"].startswith("V20:") else "PC"
         msg = f"[{source} 모의 추적] {row['market']} | {labels[row['kind']]}\n추천 시각 {datetime.fromtimestamp(row['started']):%m-%d %H:%M:%S} · 기준가 {row['entry']:g}원"
         if row["price"] is not None:
-            msg += f"\n설정가 {row[row['kind']]:g}원 · 관측 매수 1호가 {row['price']:g}원"
+            if row["kind"]=="invalidated":
+                msg += f"\n관측 매수 1호가 {row['price']:g}원 · 기존 모의 손익 추적은 계속"
+            else:
+                msg += f"\n설정가 {row[row['kind']]:g}원 · 관측 매수 1호가 {row['price']:g}원"
         if send(token,chat,msg):
             with db:
                 db.execute("UPDATE notices SET sent=1 WHERE signal=? AND kind=?",(row["signal"],row["kind"]))
@@ -652,13 +787,14 @@ def run():
     health_written=0
     db_path = ROOT.parent/"pc-signal-tracking-v1.sqlite3"
     signal_db = tracking_db(db_path)
-    for target, args in ((follow_v20,(db_path,)),(watch_quotes,(db_path,)),(deliver_notices,(db_path,token,chat))):
+    for target, args in ((follow_v20,(db_path,)),(watch_quotes,(db_path,)),(watch_alert_trends,(db_path,)),(deliver_notices,(db_path,token,chat))):
         threading.Thread(target=target,args=args,daemon=True).start()
     names=load_names()
     names_checked=time.monotonic()
     offsets={}
     history=load_alert_history()
     pending=[]
+    alert_session=requests.Session()
     print("PC notifier running. Waiting for new research signals.",flush=True)
     while True:
         now=time.time()
@@ -694,6 +830,7 @@ def run():
                    (item["at"] == fades[item["m"]] and item.get("pattern") == "fade")]
         pending.sort(key=lambda x:(x["stage"],x["score"],x["at"]),reverse=True)
         hits=eligible(screen_candidates(signal_db,pending,now),history,now)
+        hits=[h for h in hits if recheck_alert(h,alert_session)]
         if hits:
             health_ok=send(token,chat,message(hits,names))
             if health_ok:
@@ -810,6 +947,13 @@ def selftest():
         assert db.execute("SELECT count(*) FROM signals").fetchone()[0]==2
         assert db.execute("SELECT count(*) FROM notices WHERE signal LIKE 'V20:%'").fetchone()[0]==2
         db.close()
+    up=[100+i*.1 for i in range(30)]
+    assert trend_rejection(up,up,up,103) is None
+    down=[100-i*.1 for i in range(30)]
+    assert trend_rejection(down,down,down,96.5) is not None
+    fade=[100]*20+[101,103,105,104,103.8,103.5,103,102.8,102.5,102]
+    assert trend_rejection(fade,fade,fade,101.5) is not None
+    assert trend_rejection([100],[100],[100],100)=="data"
     print("Notifier and V20 signal tracking self-test OK")
 
 if __name__=="__main__":
