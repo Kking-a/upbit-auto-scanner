@@ -488,22 +488,35 @@ def strong_setup(a):
 
 def alert_evidence(z,a,now):
     if not strong_setup(a): return None
-    cohort=[t for t in z.get("analysis_log",{}).get("trades",[])
-            if t.get("exit_policy")=="confirmed_v2" and t.get("strategy")==a.get("setup","simple5")
-            and t.get("market") not in NON_TRADE_MARKETS
-            and t.get("market_regime")==a.get("market_regime")
-            and isinstance(t.get("exited_at"),(int,float)) and 0<=now-t["exited_at"]<=30*86400
-            and isinstance(t.get("net_return"),(int,float)) and math.isfinite(t["net_return"])
-            and strong_setup(t)]
-    n=len(cohort)
-    if n<30: return None
-    wins=sum(t["net_return"]>0 for t in cohort)
-    p=wins/n; avg=st.mean(t["net_return"] for t in cohort)
-    hit=sum(bool(t.get("first_exit")) for t in cohort)/n
+    setup=a.get('setup','simple5')
+    # Evaluate fully elapsed 48h entry cohorts; fast exits must not qualify
+    # while slower outcomes from the same cohort are still unresolved.
+    def eligible(t, strategy, policy):
+        entered=t.get('entered_at')
+        return (policy=='confirmed_v2' and strategy==setup
+                and t.get('market') not in NON_TRADE_MARKETS
+                and t.get('market_regime')==a.get('market_regime')
+                and isinstance(entered,(int,float)) and 48*3600<=now-entered<=30*86400
+                and strong_setup(t))
+    cohort=[t for t in z.get('analysis_log',{}).get('trades',[])
+            if eligible(t,t.get('strategy'),t.get('exit_policy'))]
+    completed=[t for t in cohort if isinstance(t.get('exited_at'),(int,float))
+               and t['entered_at']<=t['exited_at']<=now
+               and isinstance(t.get('net_return'),(int,float)) and math.isfinite(t['net_return'])]
+    closed_ids={t.get('pair_id') for t in cohort if t.get('pair_id')}
+    unresolved=sum(1 for p in z.get('paper5',{}).get('open',{}).values()
+                   if p.get('pair_id') not in closed_ids
+                   and eligible(p.get('audit',{}),p.get('strategy'),p.get('exit_policy')))
+    n=len(cohort)+unresolved
+    if len(completed)<30 or len(completed)<.9*n: return None
+    wins=sum(t['net_return']>0 for t in completed)
+    p=wins/n; avg=st.mean(t['net_return'] for t in completed)
+    hit=sum(bool(t.get('first_exit')) for t in completed)/n
     k=1.96
     lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
     if p<.60 or lower<.50 or avg<=0 or hit<.50: return None
-    return dict(n=n,wins=wins,avg=avg,first_rate=hit)
+    return dict(n=len(completed),cohort_n=n,wins=wins,avg=avg,first_rate=hit)
+
 
 INTEREST_COOLDOWN=6*3600
 INTEREST_VALID=3600
@@ -792,7 +805,7 @@ def scan(tracking_receipts=None):
                 ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
                 z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence,episode=state.get("episode")))
                 note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
-                note+="\n유사 종료 "+str(evidence["n"])+"건 / 과거 승률 "+format(evidence["wins"]/evidence["n"],".1%")+" / 평균 "+format(evidence["avg"],"+.2%")
+                note+="\n유사 종료 "+str(evidence["n"])+"/"+str(evidence["cohort_n"])+"건 / 보수적 승률 "+format(evidence["wins"]/evidence["cohort_n"],".1%")+" / 종료 평균 "+format(evidence["avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
                 if tracking_receipts is not None:
                     tracking_receipts.append(dict(id=pair_id,m=m,levels={
