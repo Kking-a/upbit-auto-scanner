@@ -486,8 +486,8 @@ def strong_setup(a):
     except (KeyError,TypeError,ValueError):
         return False
 
-def alert_evidence(z,a,now):
-    if not strong_setup(a): return None
+def alert_policy(z,a,now):
+    if not strong_setup(a): return dict(status="hold",reason="진입 품질 기준 미충족")
     setup=a.get('setup','simple5')
     # Evaluate fully elapsed 48h entry cohorts; fast exits must not qualify
     # while slower outcomes from the same cohort are still unresolved.
@@ -508,14 +508,30 @@ def alert_evidence(z,a,now):
                    if p.get('pair_id') not in closed_ids
                    and eligible(p.get('audit',{}),p.get('strategy'),p.get('exit_policy')))
     n=len(cohort)+unresolved
-    if len(completed)<30 or len(completed)<.9*n: return None
-    wins=sum(t['net_return']>0 for t in completed)
-    p=wins/n; avg=st.mean(t['net_return'] for t in completed)
-    hit=sum(bool(t.get('first_exit')) for t in completed)/n
-    k=1.96
-    lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
-    if p<.60 or lower<.50 or avg<=0 or hit<.50: return None
-    return dict(n=len(completed),cohort_n=n,wins=wins,avg=avg,first_rate=hit)
+    completed.sort(key=lambda t:t['entered_at'])
+    count=len(completed)
+    # Preserve original returns; apply a separate execution-cost stress test.
+    stressed=[(1+t['net_return'])*.999/1.001-1 for t in completed]
+    avg=st.mean(t['net_return'] for t in completed) if count else None
+    stress_avg=st.mean(stressed) if count else None
+    wins=sum(x>0 for x in stressed)
+    hit=sum(bool(t.get('first_exit')) for t in completed)/n if n else 0
+    result=dict(n=count,cohort_n=n,wins=wins,avg=avg,stress_avg=stress_avg,first_rate=hit)
+    if n>=10 and count<.9*n:
+        return dict(result,status="hold",reason="검증 완료율 부족")
+    if (count>=10 and stress_avg<=0) or (count>=5 and all(x<0 for x in stressed[-5:])):
+        return dict(result,status="hold",reason="비용 반영 평균 손실 또는 최근 5건 연속 손실")
+    if count>=30 and count>=.9*n and stress_avg>0:
+        p=wins/n
+        k=1.96
+        lower=(p+k*k/(2*n)-k*math.sqrt((p*(1-p)+k*k/(4*n))/n))/(1+k*k/n)
+        if p>=.60 and lower>=.50 and hit>=.50:
+            return dict(result,status="confirmed",reason="통계 기준 충족")
+    return dict(result,status="provisional",reason="조건부 모의 후보 · 검증 중")
+
+def alert_evidence(z,a,now):
+    result=alert_policy(z,a,now)
+    return result if result['status']=="confirmed" else None
 
 
 INTEREST_COOLDOWN=6*3600
@@ -798,7 +814,9 @@ def scan(tracking_receipts=None):
             pair_id=m+':'+str(ts)
             pos=q['open'][m]
             pos.update(exit_policy='confirmed_v2',pair_id=pair_id)
-            evidence=alert_evidence(z,pos["audit"],ts)
+            policy=alert_policy(z,pos["audit"],ts)
+            evidence=policy if policy["status"]=="confirmed" else None
+            counts["전략 판정 "+policy["status"]]+=1
             if evidence:
                 # Freeze the original maximum acceptable ask for replay; do not chase.
                 k=(1-FEE5)/(1+FEE5)
@@ -812,7 +830,7 @@ def scan(tracking_receipts=None):
             if evidence:
                 z["selective_alerts"].append(dict(m=m,at=ts,levels=dict(lev2,ceiling=ceiling),evidence=evidence,episode=state.get("episode")))
                 note=compact_candidate(m,lev2,("급등 후 추가 상승 · " if lev2.get("setup")=="breakout5" else "")+"통계 기준 통과 · 모의진입")
-                note+="\n유사 종료 "+str(evidence["n"])+"/"+str(evidence["cohort_n"])+"건 / 보수적 승률 "+format(evidence["wins"]/evidence["cohort_n"],".1%")+" / 종료 평균 "+format(evidence["avg"],"+.2%")
+                note+="\n유사 종료 "+str(evidence["n"])+"/"+str(evidence["cohort_n"])+"건 / 비용 가정 반영 승률 "+format(evidence["wins"]/evidence["cohort_n"],".1%")+" / 종료 평균 "+format(evidence["avg"],"+.2%")+" / 비용 가정 평균 "+format(evidence["stress_avg"],"+.2%")
                 notify_entries.append(dict(new=True,text=note))
                 if tracking_receipts is not None:
                     tracking_receipts.append(dict(id=pair_id,m=m,levels={
@@ -821,7 +839,9 @@ def scan(tracking_receipts=None):
                 watched.add(m)
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
                 first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
-            opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
+            status=("검증 통과 · 모의진입" if evidence else
+                    "조건부 모의 후보 · 검증 중" if policy["status"]=="provisional" else "보류 · 연구 모의진입")
+            opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,status).replace("추천 매수가:","연구 기준가:") if not evidence else compact_candidate(m,lev2,status))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
         except Exception:
             counts['체결/호가 조회 실패']+=1
             if lev and not any(x['text'].startswith(label(m)+' |') for x in compact):
@@ -912,6 +932,11 @@ def main():
             if not why and lev:
                 blocked=alert_trend_reason(m,lev)
                 if blocked: return text+'\n진입 보류: '+blocked
+                policy=alert_policy(v.load_state().get("v20",{}),entry_record(m,r,f,b,ctx,lev,time.time()),time.time())
+                if policy["status"]=="hold":
+                    return text+'\n진입 보류: '+policy["reason"]
+                if policy["status"]=="provisional":
+                    return text+'\n조건부 모의 추천 · 검증 중 (실제 진입 보류)\n'+describe(r,f,lev).replace("추천 매수가:","조건부 모의 진입가:")
                 return text+'\n'+describe(r,f,lev)
             return text+'\n진입 보류: '+str(why or reason)
         except Exception: return f'{label(m)} | 데이터 조회 실패'
