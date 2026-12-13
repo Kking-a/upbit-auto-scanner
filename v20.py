@@ -528,6 +528,61 @@ def interest_setup(r,f,b,ctx):
     except (KeyError,TypeError,ValueError,ArithmeticError):
         return None
 
+def trend_rejection(closes, highs, lows, mid):
+    """Provisional alert-only gate: completed 1m candles and current midpoint."""
+    if (min(len(closes),len(highs),len(lows)) < 30
+            or not all(math.isfinite(x) and x > 0 for x in list(closes)+list(highs)+list(lows)+[mid])):
+        return "data"
+    r1,r5,r15,r30 = (mid/closes[-n]-1 for n in (1,5,15,30))
+    lower = max(highs[-3:]) < max(highs[-6:-3]) and min(lows[-3:]) < min(lows[-6:-3])
+    if r1 <= -.003 and (r5 <= -.005 or lower):
+        return "short_down"
+    if lower and r5 < 0 and mid < closes[-1]:
+        return "lower_high_low"
+    if r15 <= -.01 and r30 <= -.015 and r5 < 0 and r1 <= 0:
+        return "multi_down"
+    bottom=lows[-30]
+    surged_peak=0
+    for lo,hi in zip(lows[-29:],highs[-29:]):
+        if hi>=bottom*1.03:
+            surged_peak=max(surged_peak,hi)
+        bottom=min(bottom,lo)
+    if surged_peak and mid<=surged_peak*.99 and r1<=0 and r5<0:
+        return "surge_fade"
+    return None
+
+
+def alert_trend_reason(m, original=None):
+    """Final alert/command guard, independent of historical paper entries."""
+    try:
+        rows=regular_bars(m,v.utcnow(),1,30,24,2,6)
+        if not rows or any(rows[-n].get("synthetic") for n in (1,2,3,4,5,6,15,30)):
+            return "최신 분봉 부족"
+        b=book(m)
+        if not 0<=time.time()-b["book_at"]<=15:
+            return "최신 호가 지연"
+        if original and not original["stop"]<b["bid"]<=b["ask"]<=original["upper"]:
+            return "현재 가격 범위 이탈"
+        reason=trend_rejection([float(r["trade_price"]) for r in rows],
+            [float(r["high_price"]) for r in rows],[float(r["low_price"]) for r in rows],
+            (b["ask"]+b["bid"])/2)
+        if reason:
+            return "급등 후 하락 또는 단기 약세" if reason!="data" else "최신 분봉 부족"
+        f=flow_sample(m,v.utcnow())
+        if not usable_flow(f) or f["buy"]<.55 or f["net"]<.10:
+            return "매수세 약화/분배 의심"
+        fresh=book(m)
+        if not 0<=time.time()-fresh["book_at"]<=15 or fresh["bid"]<b["bid"]*.997:
+            return "재검증 중 가격 약화"
+        if original and not original["stop"]<fresh["bid"]<=fresh["ask"]<=original["upper"]:
+            return "현재 가격 범위 이탈"
+        if fresh["spread"]>.003:
+            return "스프레드 초과"
+        return None
+    except Exception:
+        return "최신 추세 조회 실패"
+
+
 def interest_history(z,now):
     return [x for x in z.get("interest_alerts",[]) if 0<=now-x["at"]<=86400
             and x["m"] not in NON_TRADE_MARKETS]
@@ -605,6 +660,8 @@ def missed_alerts(s):
                 observed=interest_setup(r,f,b,ctx) if r else None
                 if not observed:
                     rows.append(prefix+" / 관심 후보 / 현재 조건 미충족"); continue
+                if alert_trend_reason(m,dict(stop=lev["stop"],upper=lev["ceiling"])):
+                    rows.append(prefix+" / 신규 진입 보류 · 현재 추세 재검증 미통과"); continue
                 fresh,_=assess_candidate(r,f,b,ctx)
                 if fresh: fresh["upper"]=min(fresh["upper"],lev["ceiling"])
                 observed["ceiling"]=min(observed["ceiling"],lev["ceiling"])
@@ -622,6 +679,8 @@ def missed_alerts(s):
             if not fresh or not alert_evidence(z,entry_record(m,r,f,b,ctx,fresh,now),now):
                 rows.append(prefix+" / 현재 "+fmt(b["ask"])+"원 / 재검증 미통과"); continue
             fresh["upper"]=min(fresh["upper"],lev["ceiling"])
+            if alert_trend_reason(m,fresh):
+                rows.append(prefix+" / 신규 진입 보류 · 현재 추세 재검증 미통과"); continue
             rows.append(prefix+" / 현재 조건 재충족 (모의 후보)\n"+compact_candidate(m,fresh,"재확인"))
         except Exception:
             rows.append(prefix+" / 최신 조회 실패·판단 보류")
@@ -830,7 +889,11 @@ def main():
             if cost is not None and float(cost)>0: text+=f'\n입력 매수단가 대비 순수익 추정 {net5(float(cost),b["bid"]):+.2%}'
             if not r: return text+'\n거래봉 부족'
             why=candidate_precheck(r); lev,reason=assess_candidate(r,f,b,ctx)
-            return text+'\n'+(describe(r,f,lev) if not why and lev else '진입 보류: '+(why or reason))
+            if not why and lev:
+                blocked=alert_trend_reason(m,lev)
+                if blocked: return text+'\n진입 보류: '+blocked
+                return text+'\n'+describe(r,f,lev)
+            return text+'\n진입 보류: '+str(why or reason)
         except Exception: return f'{label(m)} | 데이터 조회 실패'
     old.analysis=analysis
     def command_sender(text):
@@ -839,7 +902,10 @@ def main():
             items=z.get('latest_compact')
             candidates=([x['text'] for x in items if x['new']]+[x['text'] for x in items if not x['new']]) if items is not None else z.get('latest',[])
             candidates=[x for x in candidates if not excluded_text(x) and not market_only_text(x)]
-            text='최근 모의 후보 (저장 시점 '+z.get('latest_time','없음')+')\n'+('\n\n'.join(candidates[:10]) or '후보 없음')+'\n저장 시점 기준 · 현재 호가 재확인 필요 · 실제 주문 없음'
+            # A stored candidate is not a current recommendation. Do not replay old entry ranges.
+            text='최근 모의 연구 기록 (저장 시점 '+z.get('latest_time','없음')+')\n'
+            text+=('\n'.join(dict.fromkeys(x.splitlines()[0].split(' | ',1)[0]+' | 과거 관찰 · 현재 진입 미확인' for x in candidates[:10])) or '후보 없음')
+            text+='\n현재 진입 여부는 /분석 종목명으로 최신 추세 재확인 · 실제 주문 없음'
         telegram(text)
     v.telegram=command_sender
     try: old.commands()
