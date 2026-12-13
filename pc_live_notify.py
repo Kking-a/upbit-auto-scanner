@@ -12,6 +12,7 @@ from pathlib import Path
 
 import keyring
 import requests
+import thin_book_research as thin
 
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home()))) / "UpbitResearch" / "live"
 SERVICE="UpbitResearch"
@@ -155,6 +156,19 @@ def select(records,now):
                 continue
             labels=set(r.get("labels",[]))
             if not 0<=now-q["at"]<=MAX_AGE: continue
+            if thin.LABEL in labels:
+                f=r["thin_features"]; ask,bid=q["ask"],q["bid"]; low=f["low"]
+                if not all(finite(x) for x in (ask,bid,low,f["buy"],q["spread"],f["move"])): continue
+                if not (0<low<bid<=ask<=low*1.015 and .65<=f["buy"]<=1
+                        and 0<=q["spread"]<=.003 and -.002<=f["move"]<=.012): continue
+                ceiling=min(ask*1.005,low*1.015)
+                lev=paper_levels(ask,bid,ceiling,low)
+                if not lev: continue
+                selected.append(dict(m=m,at=at,ask=ask,ceiling=lev["upper"],buy=f["buy"],
+                    move=f["move"],stage=2,score=f["buy"],pattern="thin_ask",labels=[thin.LABEL],
+                    levels=lev,episode=r["id"],breakout=False,thin_features=f,
+                    entry_features=dict(f,setup=thin.LABEL)))
+                continue
             ratio = r.get("cash_ratio")
             pattern = volume_pattern(r) if finite(ratio) and ratio >= 1.5 else None
             if pattern == "fade":
@@ -282,13 +296,15 @@ def recheck_alert(item, session):
         cash=[(float(t["trade_price"])*float(t["trade_volume"]),t["ask_bid"]) for t in trades.values()]
         total=sum(x for x,_ in cash)
         buy=sum(x for x,side in cash if side=="BID")/total if total>0 else 0
-        minimum=.70 if item.get("breakout") else .55
+        minimum=.65 if item.get("pattern")=="thin_ask" else .70 if item.get("breakout") else .55
         if buy<minimum or buy<item.get("buy",minimum)-.15:
             return False
         r=session.get("https://api.upbit.com/v1/orderbook",params={"markets":item["m"]},timeout=4)
         r.raise_for_status()
         b=r.json()[0]; u=b["orderbook_units"][0]
         a,d=float(u["ask_price"]),float(u["bid_price"])
+        if item.get("pattern")=="thin_ask" and not thin.fresh_depth_ok(b["orderbook_units"],item["thin_features"],buy*total):
+            return False
         return (0<=time.time()-item["at"]<=MAX_AGE and 0<=time.time()-b["timestamp"]/1000<=15
                 and lev["stop"]<d<=a<=min(lev["upper"],item["ceiling"])
                 and d>=bid*.997 and (a-d)/((a+d)/2)<=.003)
@@ -299,6 +315,8 @@ def recheck_alert(item, session):
 def paper_candidate(item):
     if item.get("stage") != 2 or not item.get("levels"):
         return None
+    if item.get("pattern") == "thin_ask":
+        return thin.LABEL
     if item.get("breakout"):
         return "breakout"
     if item.get("pattern") == "retest":
@@ -389,7 +407,7 @@ def message(selected,names=None):
             continue
         if pattern and not a.get("breakout"):
             title = {"sideways":"횡보 중 거래대금 증가", "unclear":"거래대금 증가 · 방향 미확인",
-                     "retest":"저점 반등 후 눌림 지지"}[pattern]
+                     "retest":"저점 반등 후 눌림 지지", "thin_ask":"저점 매도벽 약화 · 매수세 유입"}[pattern]
             if a["stage"] == 1 or not a.get("levels"):
                 lines.append(coin_label(a["m"], names)+" | "+title+" · 관찰만")
                 continue
@@ -398,6 +416,9 @@ def message(selected,names=None):
         status="모의 진입 조건 충족" if lev and a["stage"]==2 else "대기"
         def price(p): return f"{p:,.8f}".rstrip("0").rstrip(".")
         block=coin_label(a["m"],names)+" | "+title+"\n상태: "+status
+        if a.get("pattern")=="thin_ask":
+            f=a["thin_features"]
+            block += f"\n상단 1% 매도호가 잔량 {f['ask_cost_1pct']:,.0f}원 / 매수 비중 {f['buy']:.0%}"
         if a.get("evidence"):
             n, win, avg = a["evidence"]
             block += f"\n유사 모의 {n}건 · 수익 마감 {win:.0%} · 평균 순수익 {avg:+.2%}"
@@ -879,6 +900,12 @@ def selftest():
     assert coin_label("KRW-UNKNOWN",{})=="UNKNOWN"
     assert not select(row["records"],200)
     base=row["records"][0]
+    depth_record=dict(base,id="thin",labels=[thin.LABEL],
+        thin_features=dict(low=99.2,buy=.75,move=.005,ask_cost_1pct=600000))
+    depth_items=select([depth_record],101)
+    assert len(depth_items)==1 and paper_candidate(depth_items[0])==thin.LABEL
+    assert "저점 매도벽 약화" in message(eligible(depth_items,[],101))
+    assert not select([dict(depth_record,thin_features=dict(depth_record["thin_features"],low=95))],101)
     assert not select([dict(base,m="KRW-RLUSD")],101)
     assert not select([dict(base,labels=["up3_short_window","early_volume_turn"])],101)
     assert not select([dict(base,recent_buy=.45)],101)

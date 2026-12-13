@@ -13,6 +13,7 @@ from pathlib import Path
 import keyring
 import requests
 import indicator_research as ind
+import thin_book_research as thin
 from pc_live_notify import read_members, POST_STOP_HORIZONS, EXCLUDED, net
 
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"UpbitResearch"
@@ -23,7 +24,7 @@ DEST="/contents/pc_summary.json"
 LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilience_proxy",
         "up3_short_window","down3_short_window","early_entry_ready","breakout_continuation",
         "prebreakout_flow","prebreakout_depth","prebreakout_compression",
-        "persistent_buy_flow","ask_depth_refill_proxy","drawdown_recovery_proxy"}
+        "persistent_buy_flow","ask_depth_refill_proxy","drawdown_recovery_proxy",thin.LABEL}
 HORIZONS={60,300,900,1800,3600}
 MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
 
@@ -89,7 +90,7 @@ def collect(s, day, rows):
                     z["up5"]+=int(v>=.05)
                     z["down3"]+=int(v<=-.03)
                     z["sum_net"]+=v
-                    if label not in {"buy_flow_reversal","early_volume_turn","early_entry_ready","prebreakout_flow","control"}: continue
+                    if label not in {"buy_flow_reversal","early_volume_turn","early_entry_ready","prebreakout_flow","control",thin.LABEL}: continue
                     path=r.get("path")
                     if not isinstance(path,dict): continue
                     a=b.setdefault("reversal_paths",{}).setdefault(key,{"n":0,"gap":0,"max_net_sum":0.0,"min_net_sum":0.0,"t1_first":{},"t2_first":{}})

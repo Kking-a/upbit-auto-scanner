@@ -13,6 +13,7 @@ from pathlib import Path
 
 import requests
 import indicator_research as ind
+import thin_book_research as thin
 from websockets.asyncio.client import connect
 
 WS = "wss://api.upbit.com/websocket/v1"
@@ -83,6 +84,7 @@ def ingest(rows, d):
         a["max_spread"] = max(a["max_spread"] or 0, spread)
         a["bid_depth_krw"] = sum(x["bid_price"]*x["bid_size"] for x in u[:5])
         a["ask_depth_krw"] = sum(x["ask_price"]*x["ask_size"] for x in u[:5])
+        a.update(thin.depth_cost(u))
         return True
     return False
 
@@ -309,6 +311,7 @@ class Study:
                  "volume_bins":a.get("volume_bins",{}),
                  "buy_cash":a["buy_krw"],"large_buy":a.get("large_buy_krw",0),"large_sell":a.get("large_sell_krw",0),
                  "large_buy_n":a.get("large_buy_n",0),"large_sell_n":a.get("large_sell_n",0)}
+            q.update({k:a.get(k) for k in ("ask_cost_1pct","ask_cost_3pct","ask_cost_5pct","bid_cost_1pct")})
             shock_events,pre_labels,pre_features=self.pre_shock.update(m,q,median)
             records.extend(shock_events)
             if pre_labels:
@@ -380,6 +383,20 @@ class Study:
                 breakout_ready=bool(quality and long_prior and .03<=mid/base-1<=.15
                     and -.003<=move<=.025 and mid>=high*.99 and mid>recent_low
                     and volume_ratio>=2 and new_buy>=.70 and 0<risk<=.025)
+                # Independent low-activity, thin-offer research; preserve all legacy signals.
+                depth_features=thin.early_candidate(recent,older,prior)
+                depth_state=self.ready.setdefault((m,thin.LABEL),{"armed":True,"miss":0,"last":-1e12})
+                if depth_features is None:
+                    depth_state["miss"]+=1
+                    if depth_state["miss"]>=2: depth_state["armed"]=True
+                else:
+                    depth_state["miss"]=0
+                    if depth_state["armed"] and end-depth_state["last"]>=300:
+                        key=uuid.uuid4().hex
+                        records.append(dict(kind="observation",id=key,m=m,at=end,labels=[thin.LABEL],
+                            quote=q,thin_features=depth_features,entry_episodes=[thin.LABEL]))
+                        self.pending[m].append(reversal_trial(key,end,q,[thin.LABEL]))
+                        depth_state.update(armed=False,last=end)
                 entry_episodes=[]
                 for name,ready in (("early_entry_ready",early_ready),("breakout_continuation",breakout_ready)):
                     state=self.ready.setdefault((m,name),{"armed":True,"miss":0,"last":-1e12})
@@ -413,6 +430,7 @@ class Study:
         return records
 
 def selftest():
+    thin.selftest()
     p=reversal_trial("test",0,{"ask":100,"bid":99.9},["buy_flow_reversal"])
     reversal_path(p,{"at":10,"bid":104})
     reversal_path(p,{"at":20,"bid":97})
