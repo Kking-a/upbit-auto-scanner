@@ -727,17 +727,19 @@ def scan(tracking_receipts=None):
         if group.get('open'):
             try: v.update_positions(group,v.orderbooks(list(group['open'])),v.utcnow(),events)
             except Exception: events.append('기존 모의 보유 조회 실패')
-    counts=Counter(); ranked=[]; total=0; analyzed=0; charts={}; observations={}
+    counts=Counter(); ranked=[]; total=0; analyzed=0; charts={}; observations={}; decisions={}
     for m,info in NAMES.items():
         if m in EXCLUDED_MARKETS or v.warning(info): continue
         total+=1
+        decision=decisions[m]={"stage":"chart", "reason":None}
         try:
             time.sleep(.2); r=early(m,v.utcnow())
-            if not r: charts[m]=(None,'거래봉 부족'); counts['거래봉 부족']+=1; continue
+            if not r: charts[m]=(None,'거래봉 부족'); counts['거래봉 부족']+=1; decision.update(stage='chart_rejected',reason='거래봉 부족'); continue
             analyzed+=1; why='스테이블코인 시장 관찰 전용' if m in MARKET_ONLY else candidate_precheck(r); charts[m]=(r,precheck(r) if m not in MARKET_ONLY else why)
-            if why: counts[why]+=1; continue
-            ranked.append(r)
-        except Exception: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1
+            decision.update(setup='breakout5' if breakout_chart(r) else 'simple5', baseline_reason=charts[m][1])
+            if why: counts[why]+=1; decision.update(stage='chart_rejected',reason=why); continue
+            ranked.append(r); decision.update(stage='ranked',reason='상세 평가 순번 대기')
+        except Exception as exc: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1; decision.update(stage='chart_error',reason=type(exc).__name__)
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
     # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
     offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
@@ -748,12 +750,14 @@ def scan(tracking_receipts=None):
     for m,(r,why) in charts.items():
         if r and candidate_precheck(r) and m in condition: condition[m]["ready"]=False
     for r in selected:
-        if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; continue
-        m=r['m']; lev=None
+        m=r['m']; lev=None; decision=decisions[m]
+        if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; decision.update(stage='market_blocked',reason='시장 진입 제한'); continue
+        decision.update(stage='assessment',reason=None)
         try:
             time.sleep(.2); f=flow_sample(m,v.utcnow()); b=book(m)
             if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
             lev,why=assess_candidate(r,f,b,ctx)
+            decision.update(stage='assessment_rejected' if why else 'assessment_passed',reason=why)
             observations[m]=(f,b,None,"breakout separate") if breakout_chart(r) else (f,b,lev,why)
             state=condition.setdefault(m,{"ready":False})
             if lev and (not state.get("ready") or state.get("setup")!=lev.get("setup","simple5")):
@@ -770,14 +774,16 @@ def scan(tracking_receipts=None):
             if m in q['open'] or time.time()-q['seen'].get(m,0)<3600:
                 repeat_skips+=1
                 status='주의 · 이미 모의 보유' if m in q['open'] else '주의 · 재진입 대기'
+                decision.update(stage='paper_repeat',reason=status)
                 compact.append(dict(new=False,text=compact_candidate(m,lev,status)))
                 continue
             if len(q['open'])>=CAP5:
-                capacity_skips+=1; compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 모의 보유 한도'))); continue
+                capacity_skips+=1; decision.update(stage='paper_capacity',reason='모의 보유 한도'); compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 모의 보유 한도'))); continue
             # Check fresh ask and recompute all risk/targets before hypothetical fill.
             fresh=book(m); lev2,why=assess_candidate(r,f,fresh,ctx)
             if why:
                 counts['진입 직전 '+why]+=1
+                decision.update(stage='fresh_rejected',reason=why)
                 compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 조건 이탈 (이전 기준가)')))
                 continue
             ts=time.time(); q['open'][m]=dict(lev2,time=ts,peak=lev2['entry'],first=False,trail=False,remaining=1.,realized=0.,strategy=lev2.get('setup','simple5'),audit=entry_record(m,r,f,fresh,ctx,lev2,ts)); q['seen'][m]=ts
@@ -786,6 +792,7 @@ def scan(tracking_receipts=None):
             pos=q['open'][m]
             pos.update(exit_policy='confirmed_v2',pair_id=pair_id)
             evidence=alert_evidence(z,pos["audit"],ts)
+            decision.update(stage='paper_opened',reason=None, evidence_pass=bool(evidence))
             if evidence:
                 # Freeze the original maximum acceptable ask for replay; do not chase.
                 k=(1-FEE5)/(1+FEE5)
@@ -802,8 +809,9 @@ def scan(tracking_receipts=None):
             q.setdefault('exit_control_open',{})[pair_id]=dict(lev2,market=m,time=ts,peak=lev2['entry'],
                 first=False,trail=False,remaining=1.,realized=0.,exit_policy='original_v1')
             opened+=1; compact.append(dict(new=True,text=compact_candidate(m,lev2,'모의 매수진입 추천 · 모의진입 완료'))); events.append(f"신규 모의 {label(m)} | 진입 {fmt(lev2['entry'])}원 / 1차 {fmt(lev2['t1'])} / 2차 {fmt(lev2['t2'])} / 손절 {fmt(lev2['stop'])}원 / 현재 순수익 {net5(lev2['entry'],fresh['bid']):+.2%}")
-        except Exception:
+        except Exception as exc:
             counts['체결/호가 조회 실패']+=1
+            decision.update(stage='assessment_error',reason=type(exc).__name__)
             if lev and not any(x['text'].startswith(label(m)+' |') for x in compact):
                 compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 진입 직전 확인 실패')))
     # Refresh prices before dispatching interest observations.
@@ -834,6 +842,12 @@ def scan(tracking_receipts=None):
     log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
     z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx
     z['latest_compact']=compact; z['selective_watch']=sorted(watched); v.save(s)
+    # Independent decision audit: do not change research baseline or recommendation gates.
+    try:
+        research.ROOT.mkdir(exist_ok=True)
+        research.append('decision',[dict(version='decision-v1',at=epoch,finished_at=time.time(),market_regime=ctx['regime'],rows=decisions)],time.time())
+    except Exception as exc:
+        print('Decision audit failed:',type(exc).__name__)
     # Preserve live paper state even if independent research fails.
     try:
         rs,quotes=research.start(v,charts,time.time(),ctx)
