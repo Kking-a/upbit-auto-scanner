@@ -325,6 +325,30 @@ def adaptive_policy(n, results, hits):
     return "provisional"
 
 
+def persistent_policy(db, setup, now, rows):
+    """Keep holds across restarts and rolling-window expiry."""
+    results=[row[0] for row in rows if finite(row[0])]
+    hits=sum(row[1]==1 for row in rows if finite(row[0]))
+    status=adaptive_policy(len(rows),results,hits)
+    with db:
+        previous=db.execute("SELECT held_at FROM recommendation_holds WHERE setup=?",(setup,)).fetchone()
+        if status=="hold":
+            db.execute("INSERT OR IGNORE INTO recommendation_holds(setup,held_at) VALUES(?,?)",(setup,now))
+            return "hold"
+        if previous:
+            fresh=[row for row in rows if row[2]>previous[0]]
+            fresh_results=[row[0] for row in fresh if finite(row[0])]
+            stressed=[(1+x)*.999/1.001-1 for x in fresh_results]
+            recovery=(len(stressed)>=10 and len(stressed)>=.9*len(fresh)
+                      and sum(stressed)/len(stressed)>0
+                      and sum(x>0 for x in stressed)>=.60*len(fresh)
+                      and not all(x<0 for x in stressed[-5:]))
+            if status!="confirmed" or not recovery:
+                return "hold"
+            db.execute("DELETE FROM recommendation_holds WHERE setup=?",(setup,))
+    return status
+
+
 def screen_candidates(db, candidates, now):
     approved = []
     for item in candidates:
@@ -341,12 +365,12 @@ def screen_candidates(db, candidates, now):
                 WHERE market=? AND setup=? AND at>=?)""",
                 (market,setup,item["at"],lev["entry"],lev["t1"],lev["stop"],
                  market,setup,item["at"]-COOLDOWN))
-        rows=db.execute("""SELECT result,hit FROM recommendation_trials
+        rows=db.execute("""SELECT result,hit,at FROM recommendation_trials
                  WHERE setup=? AND at BETWEEN ? AND ? ORDER BY at,rowid""",
                  (setup,now-30*86400,now-86400-60)).fetchall()
         results=[row[0] for row in rows if finite(row[0])]
         hits=sum(row[1]==1 for row in rows if finite(row[0]))
-        policy=adaptive_policy(len(rows),results,hits)
+        policy=persistent_policy(db,setup,now,rows)
         if policy=="hold":
             continue
         evidence=(len(results),sum(x>0 for x in results)/len(results),sum(results)/len(results)) if results else None
@@ -487,6 +511,7 @@ def tracking_db(path):
         CREATE TABLE IF NOT EXISTS recommendation_trials(
             market TEXT,setup TEXT,at REAL,entry REAL,target REAL,stop REAL,result REAL,hit INTEGER,last_seen REAL,
             PRIMARY KEY(market,setup,at));
+        CREATE TABLE IF NOT EXISTS recommendation_holds(setup TEXT PRIMARY KEY,held_at REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS trial_cohorts ON recommendation_trials(setup,at);
         CREATE INDEX IF NOT EXISTS trial_active ON recommendation_trials(market,at) WHERE result IS NULL;
         CREATE TABLE IF NOT EXISTS signals (
@@ -977,6 +1002,19 @@ def selftest():
     fade=[100]*20+[101,103,105,104,103.8,103.5,103,102.8,102.5,102]
     assert trend_rejection(fade,fade,fade,101.5) is not None
     assert trend_rejection([100],[100],[100],100)=="data"
+    with tempfile.TemporaryDirectory() as d:
+        path=Path(d)/"hold.sqlite3"
+        db=tracking_db(path)
+        assert persistent_policy(db,"retest",100,[(-.01,0,90)]*10)=="hold"
+        db.close()
+        db=tracking_db(path)
+        assert persistent_policy(db,"retest",200,[])=="hold"
+        assert persistent_policy(db,"breakout",200,[])=="provisional"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*40)=="hold"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*30+[(.03,1,110)]*9)=="hold"
+        assert persistent_policy(db,"retest",200,[(.03,1,90)]*30+[(.03,1,110)]*10)=="confirmed"
+        assert not db.execute("SELECT 1 FROM recommendation_holds WHERE setup='retest'").fetchone()
+        db.close()
     assert adaptive_policy(0,[],0)=="provisional"
     assert adaptive_policy(10,[-.01]*10,0)=="hold"
     assert adaptive_policy(5,[-.01]*5,0)=="hold"
