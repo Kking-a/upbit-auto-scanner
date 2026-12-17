@@ -46,7 +46,7 @@ def assess(r):
     if f['spread']>.004 or f['depth']<v.NOTIONAL*3: reasons.append('스프레드/유동성')
     if not lo<=f['ask']<=hi or not lo<=entry<=hi: reasons.append('진입범위 이탈')
     if not lev: reasons.append('손절폭 부적합')
-    if abs(v.time.time()*1000-r['b']['timestamp'])>45000 or r['at'].floor('h')!=r['end'] or r['end']!=v.utcnow().floor('h'): reasons.append('신호/호가 만료')
+    if not -2000<=v.time.time()*1000-r['b']['timestamp']<=15000 or r['at'].floor('h')!=r['end'] or r['end']!=v.utcnow().floor('h'): reasons.append('신호/호가 만료')
     return reasons,lo,hi,entry,lev
 
 
@@ -77,9 +77,9 @@ def run_scan():
     ranked=[]; counts=Counter(); opened=[]
     # Refresh snapshots before any simulated entry; do not use stale scan books.
     for m,r in CAPTURE.items():
-        if 'f' not in r: continue
+        if 'f' not in r or m in v.EXCLUDED_MARKETS|v.STABLE: continue
         try:
-            if abs(v.time.time()*1000-r['b']['timestamp'])>30000:
+            if not -2000<=v.time.time()*1000-r['b']['timestamp']<=15000:
                 r['b']=v.orderbooks([m]).get(m); r['f']=ORIG_FLOW(m,r['b']); r['at']=v.utcnow()
             a=assess(r); reasons,lo,hi,entry,lev=a
             counts.update(reasons)
