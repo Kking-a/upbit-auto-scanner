@@ -9,7 +9,7 @@ BASE='https://api.upbit.com/v1/'
 VERSION='17.0'
 STATE=Path(os.getenv('V17_STATE','v17_state.json'))
 MAX_SCAN=60; FLOW_SCAN=15; MIN_TURNOVER=300_000_000
-FEE=.0005; SLIP=.001; NOTIONAL=100_000; MAX_OPEN=5
+FEE=.0005; SLIP=.001; NOTIONAL=100_000
 HORIZONS=(1,3,6,12,24,48)
 SESSION=requests.Session(); LAST={}
 
@@ -226,7 +226,6 @@ def scan():
             if not lo<=ask<=hi: reasons.append('진입범위 이탈')
             if at.floor('h')!=end: reasons.append('신호 유효기간 경과')
             if m in s['open'] or s['seen'].get(m)==end.isoformat(): reasons.append('중복')
-            if len(s['open'])>=MAX_OPEN: reasons.append('동시 모의보유 한도')
             entry=buy_vwap(b,NOTIONAL); lev=exit_levels(entry,float(x.atr),float(x.low48))
             if not lev or not lo<=entry<=hi: reasons.append('손절폭/체결가 범위')
             # Trade sample timestamp freshness rechecked at simulated entry.

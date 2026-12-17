@@ -5,7 +5,6 @@ import os, re, math
 from collections import Counter
 import scanner as v
 
-CAP = 5
 CAPTURE = {}
 CHART = {}
 ORIG_SETUP, ORIG_FLOW = v.setup, v.flow
@@ -85,7 +84,7 @@ def run_scan():
             a=assess(r); reasons,lo,hi,entry,lev=a
             counts.update(reasons)
             end=r['at'].floor('h').isoformat()
-            if not reasons and m not in q['open'] and q['seen'].get(m)!=end and len(q['open'])<CAP:
+            if not reasons and m not in q['open'] and q['seen'].get(m)!=end:
                 stop,t1,t2=lev; ts=r['at'].isoformat()
                 q['open'][m]=dict(market=m,time=ts,last=ts,entry=entry,qty=v.NOTIONAL/entry,stop=stop,t1=t1,t2=t2,first=None,gap=False)
                 q['seen'][m]=end; opened.append(m)

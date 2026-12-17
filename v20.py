@@ -10,7 +10,6 @@ NAMES={}
 SEND=v.telegram
 FEE5=.0005
 TRAIL5=.02
-CAP5=5
 AUDIT_VERSION="simple5-log-v1"
 EXCLUDED_MARKETS=research.EXCLUDED_MARKETS
 MARKET_ONLY=frozenset(research.STABLE)
@@ -777,8 +776,6 @@ def scan(tracking_receipts=None):
                 decision.update(stage='paper_repeat',reason=status)
                 compact.append(dict(new=False,text=compact_candidate(m,lev,status)))
                 continue
-            if len(q['open'])>=CAP5:
-                capacity_skips+=1; decision.update(stage='paper_capacity',reason='모의 보유 한도'); compact.append(dict(new=False,text=compact_candidate(m,lev,'주의 · 모의 보유 한도'))); continue
             # Check fresh ask and recompute all risk/targets before hypothetical fill.
             fresh=book(m); lev2,why=assess_candidate(r,f,fresh,ctx)
             if why:
