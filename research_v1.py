@@ -11,7 +11,7 @@ HORIZONS=(5,15,30,60,1440,2880)
 FEE=.0005
 VERSION="research-v1"
 EXCLUDED_MARKETS=frozenset({"KRW-BTT","KRW-THETA","KRW-SNT"})
-STABLE={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
+STABLE={"KRW-"+symbol for symbol in "USDT USDC RLUSD DAI USDS USDE USDG EURC USD1 PYUSD FDUSD TUSD USDD USDP USDB EURT GHO FRAX USDF USTC USDTB SUSDE".split()}
 def net(a,b):
     return b*(1-FEE)/(a*(1+FEE))-1
 def read_state():
@@ -171,6 +171,9 @@ def post_stop_research(trades,quotes,now):
                     p["last_at"]=at; p["observations"]+=1; dirty.add(day)
                     if elapsed<=STOP_WINDOW:
                         p["min_bid"]=min(p["min_bid"],bid); p["max_bid"]=max(p["max_bid"],bid)
+                        if (1+net(p["entry"],bid))*.999/1.001>=1: p.setdefault("cost_breakeven_at",at)
+                        if bid>p["stop_bid"]: p.setdefault("rebound_at",at)
+                        if bid<p["stop_bid"]: p.setdefault("further_drop_at",at)
                         if bid>=p["t1"] and p["first_rehit"] is None: p["first_rehit"]=at
                         if bid>=p["t2"] and p["second_rehit"] is None: p["second_rehit"]=at
                     for h in STOP_HORIZONS:
@@ -444,10 +447,25 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
     extra.extend(m for _,__,m in sorted(priority,reverse=True)[:8])
     extra.extend(m for m in rotated if m not in extra and len(extra)<16)
     s["offset"]=(offset+min(8,len(candidates)))%max(1,len(candidates))
-    observations={m:r for m,r in existing.items() if m not in EXCLUDED_MARKETS}
+    observations={m:r for m,r in existing.items() if m not in EXCLUDED_MARKETS|STABLE}
+    sparse=[]
     for m in extra:
         r,pre=charts[m]
-        if not r: continue
+        if m in STABLE: continue
+        if not r:
+            # Independently study low activity. No synthetic bars or recommendations.
+            try:
+                ticks=v.api("trades/ticks",market=m,count=200)
+                at=time.time()
+                tape={x["sequential_id"]:x for x in ticks if 0<=at-x["timestamp"]/1000<300}
+                recent=[t for t in tape.values() if at-t["timestamp"]/1000<60]
+                cash=lambda rows: sum(x["trade_price"]*x["trade_volume"] for x in rows)
+                a,b,spread,_,ad,bd=v.bookinfo(v.orderbooks([m])[m])
+                value=cash(recent)
+                sparse.append(dict(m=m,at=at,trades1=len(recent),cash1=value,prior_mean=(cash(tape.values())-value)/4,
+                    buy1=cash(x for x in recent if x["ask_bid"]=="BID"),partial=len(tape)==200,min_depth=min(ad,bd),spread=spread))
+            except Exception as exc: sparse.append(dict(m=m,at=time.time(),error=type(exc).__name__))
+            continue
         try:
             f=flow_sample(m,v.utcnow())
             rb=v.orderbooks([m])[m]; a,d,spread,*_=v.bookinfo(rb)
@@ -458,6 +476,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         except Exception:
             observations[m]=(None,None,None,"research_lookup_failed")
     records=[]
+    append("sparse",sparse,time.time())
     median=market_median(charts)
     for m,(f,b,lev,why) in observations.items():
         r,pre=charts[m]
@@ -473,7 +492,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         # Identical exit rules isolate entry quality across profiles.
         for p in profiles:
             key=p+":"+m
-            if at-s["seen"].get(key,0)<3600: continue
+            if at-s["seen"].get(key,0)<3600 or any(x["m"]==m and x["p"]==p and x["exit"] is None for x in s["active"].values()): continue
             s["seen"][key]=at
             entry=b["ask"]; bid=b["bid"]; value=net(entry,bid)
             record_id=key+":"+str(round(at,3))
