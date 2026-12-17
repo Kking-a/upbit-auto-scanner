@@ -5,3 +5,10 @@
 {"m":"KRW-SKR","at":1797529912.1422513,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":53782816.63619843,"spread":0.008438818565400814}
 {"m":"KRW-SOMI","at":1797529914.1308944,"error":"ValueError"}
 {"m":"KRW-SONIC","at":1797529914.3251557,"trades1":0,"cash1":0,"prior_mean":109371.66999999998,"buy1":0,"partial":false,"min_depth":44591203.27905079,"spread":0.008658008658008627}
+{"m":"KRW-SIGN","at":1797530174.7121582,"trades1":0,"cash1":0,"prior_mean":169500.0,"buy1":0,"partial":false,"min_depth":50256932.70190213,"spread":0.008810572687224637}
+{"m":"KRW-SKR","at":1797530174.9845018,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":51957601.10561474,"spread":0.01694915254237297}
+{"m":"KRW-SLX","at":1797530175.4927187,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":51329596.327398166,"spread":0.003454231433506094}
+{"m":"KRW-SOMI","at":1797530176.5168962,"trades1":0,"cash1":0,"prior_mean":2077.6000000000004,"buy1":0,"partial":false,"min_depth":36968610.95923814,"spread":0.009433962264150943}
+{"m":"KRW-SPX","at":1797530179.4202058,"trades1":1,"cash1":243269.07866874,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":24071889.007568434,"spread":0.005988023952095809}
+{"m":"KRW-STABLE","at":1797530179.700027,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":55593128.0811466,"spread":0.006042296072507639}
+{"m":"KRW-STEEM","at":1797530180.561225,"error":"ValueError"}
