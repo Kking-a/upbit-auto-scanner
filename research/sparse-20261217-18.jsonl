@@ -8,3 +8,7 @@
 {"m":"KRW-SUN","at":1797530828.2701883,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":34643492.147954136,"spread":0.011299435028248546}
 {"m":"KRW-T","at":1797530829.3102765,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":18554043.308353435,"spread":0.004395604395604302}
 {"m":"KRW-TFUEL","at":1797530835.7524352,"trades1":0,"cash1":0,"prior_mean":98242.52110212136,"buy1":0,"partial":false,"min_depth":1668215.5969028738,"spread":0.00619962802231875}
+{"m":"KRW-TOKAMAK","at":1797531141.91185,"trades1":0,"cash1":0,"prior_mean":1058445.95036202,"buy1":0,"partial":false,"min_depth":9809435.500976909,"spread":0.007662835249042145}
+{"m":"KRW-TOSHI","at":1797531142.8741972,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":15004500.596018357,"spread":0.004530011325028286}
+{"m":"KRW-TRAC","at":1797531143.6038465,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":5566360.623440781,"spread":0.003430531732418525}
+{"m":"KRW-TREE","at":1797531144.7563639,"error":"ValueError"}
