@@ -18,6 +18,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 1
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -27,19 +30,37 @@ jobs:
       - name: Run legacy paper engines silently
         run: python legacy_strategy_runner.py
       - name: Persist isolated paper records
-        if: ${{ !cancelled() }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in legacy_strategy_state.json legacy_strategy_status.json; do
-            if [ -f "$f" ]; then git add "$f"; fi
+          test -s legacy_strategy_state.json && test -s legacy_strategy_status.json
+          git add -- legacy_strategy_state.json legacy_strategy_status.json
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --binary > pending.patch
+          git diff --cached --quiet --diff-filter=D || exit 1
+          base=$(git rev-parse HEAD)
+          snapshot=$(git write-tree)
+          for attempt in 1 2 3 4 5; do
+            if git fetch --no-tags --depth=1 origin refs/heads/main; then
+              current=$(git rev-parse FETCH_HEAD)
+              if git diff --quiet "$snapshot" "$current" -- legacy_strategy_state.json legacy_strategy_status.json; then exit 0; fi
+              if ! git diff --quiet "$base" "$current" -- legacy_strategy_state.json legacy_strategy_status.json; then
+                echo "::error::Concurrent update of scanner state. Preserving recovery patch."
+                exit 1
+              fi
+              git read-tree "$current"
+              git restore --staged --source="$snapshot" -- legacy_strategy_state.json legacy_strategy_status.json
+              next=$(git commit-tree "$(git write-tree)" -p "$current" -m "Update V17 V18 comparison")
+              if git push origin "$next:refs/heads/main"; then exit 0; fi
+            fi
+            sleep $((attempt * 3))
           done
-          if ! git diff --cached --quiet; then
-            git commit -m "Update legacy V17 V18 paper comparison"
-            for attempt in 1 2 3; do
-              git pull --rebase origin main || exit 1
-              if git push origin HEAD:main; then exit 0; fi
-              sleep 5
-            done
-            exit 1
-          fi
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pending-comparison
+          path: pending.patch
+          if-no-files-found: ignore
+          retention-days: 30
