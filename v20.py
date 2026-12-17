@@ -62,7 +62,7 @@ def archive_excluded(s,z,now):
         if k in z: z[k]=[x for x in z[k] if not excluded_text(x.get("text","") if isinstance(x,dict) else x)]
 
 def label(m):
-    return f"{NAMES.get(m,{}).get('korean_name',m)}({m[4:]})" if m.startswith('KRW-') and m in NAMES else m
+    return f"{NAMES.get(m,{}).get('korean_name',m)} / {NAMES.get(m,{}).get('english_name',m[4:])}({m[4:]})" if m.startswith('KRW-') and m in NAMES else m
 
 def telegram(text):
     text=re.sub(r'KRW-[A-Z0-9]+',lambda x: label(x.group()),str(text))
@@ -103,7 +103,7 @@ def flow_sample(m,now):
     end=int(now.timestamp()*1000); start=end-300000
     unique={str(r['sequential_id']):r for r in rows if start<=int(r['timestamp'])<=end and r['ask_bid'] in ('ASK','BID')}
     data=sorted(unique.values(),key=lambda r:r['timestamp'])
-    if len(data)<10: return None
+    if len(data)<10 or end-data[-1]["timestamp"]>30000: return None
     vals=[float(r['trade_price'])*float(r['trade_volume']) for r in data]
     total=sum(vals)
     if total<=0:return None
@@ -111,7 +111,7 @@ def flow_sample(m,now):
     threshold=max(1000000,st.median(vals)*5)
     large=[(a,r) for a,r in zip(vals,data) if a>=threshold]
     lb=sum(a for a,r in large if r['ask_bid']=='BID'); lt=sum(a for a,r in large)
-    bins={int(r['timestamp'])//60000 for a,r in large if r['ask_bid']=='BID'}
+    large_minutes={int(r['timestamp'])//60000 for a,r in large if r['ask_bid']=='BID'}
     # If 500 rows hit the limit before covering the period, explicitly mark partial.
     partial=len(rows)>=500 and min(int(r['timestamp']) for r in rows)>start
     delta=float(data[-1]['trade_price'])/float(data[0]['trade_price'])-1
@@ -122,7 +122,7 @@ def flow_sample(m,now):
             k=ind.price_bin(price); bins[k]=bins.get(k,0)+volume
     research_flow={} if partial else dict(cvd_ratio=(buy-sell)/total,cvd_price_move=delta,
         profile_poc_distance=ind.profile_distance(bins,float(data[-1]['trade_price'])))
-    return dict(indicators=research_flow,n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(bins),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
+    return dict(indicators=research_flow,n=len(data),buy=buy/total,cvd=buy-sell,net=(buy-sell)/total,large=lb/lt if lt else None,repeat=len(large_minutes),partial=partial,absorb=(sell/total>=.55 and delta>=-.002),span=(data[-1]['timestamp']-data[0]['timestamp'])/1000)
 
 class BookDataError(ValueError):
     pass
@@ -132,13 +132,15 @@ def validate_book(b, now):
     try:
         ts=float(b['timestamp'])
         age=now-ts/1000
-        if not math.isfinite(age) or abs(age)>45:
+        if not math.isfinite(age) or not -2<=age<=15:
             raise BookDataError(f'호가 시각 지연({age:.0f}초)')
         u=b['orderbook_units']
         if not u: raise BookDataError('호가 잔량 데이터 없음')
         ask=float(u[0]['ask_price']); bid=float(u[0]['bid_price'])
-        if not (math.isfinite(ask) and math.isfinite(bid) and 0<bid<=ask):
+        if not (math.isfinite(ask) and math.isfinite(bid) and 0<bid<ask):
             raise BookDataError('비정상 호가')
+        if not 0<float(u[0]["bid_size"])<math.inf or (u[0].get("ask_size") is not None and not 0<float(u[0]["ask_size"])<math.inf):
+            raise BookDataError("호가 잔량 부족")
         levels={str(x['bid_price']):float(x['bid_size'])*float(x['bid_price']) for x in u[:5]}
         if not all(math.isfinite(x) and x>=0 for x in levels.values()):
             raise BookDataError('비정상 호가 잔량')
@@ -257,7 +259,7 @@ def update_exit_controls(q, observations, now):
             if done:
                 profit=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
                 closed.append(dict(pair_id=key,m=m,entry=p['entry'],entered_at=p['time'],time=now,
-                    net=profit,reason=status,exit_policy='original_v1',holding_minutes=(now-p['time'])/60))
+                    net=profit,stress_net=(1+profit)*.999/1.001-1,reason=status,exit_policy='original_v1',holding_minutes=(now-p['time'])/60))
                 del active[key]
         except Exception as exc:
             print('Exit control observation failed:',m,type(exc).__name__)
@@ -282,12 +284,12 @@ def update_paper5(z, now, ctx=None):
             if close:
                 profit=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
                 audit_state(z)['trades'].append(dict(a,market=m,exited_at=now,exit_bid=bid,
-                    holding_minutes=(now-p['time'])/60,exit_reason=status,net_return=profit,
+                    holding_minutes=(now-p['time'])/60,exit_reason=status,net_return=profit,stress_net=(1+profit)*.999/1.001-1,
                     exit_market_regime=ctx['regime'] if ctx else None,exit_market_trends=ctx.get('trends',{}) if ctx else {},
                     exit_flow=f,remaining_at_exit=p.get('remaining',1),strategy=p.get('strategy','legacy'),
                     observed_mfe=net5(p['entry'],a['observed_max_bid']),observed_mae=net5(p['entry'],a['observed_min_bid']),
                     exit_policy=p.get('exit_policy','original_v1'),pair_id=p.get('pair_id')))
-                q['closed'].append(dict(m=m,time=now,net=profit,reason=status,strategy=p.get('strategy','legacy'),exit_policy=p.get('exit_policy','original_v1'),pair_id=p.get('pair_id'))); del q['open'][m]
+                q['closed'].append(dict(m=m,time=now,net=profit,stress_net=(1+profit)*.999/1.001-1,reason=status,strategy=p.get('strategy','legacy'),exit_policy=p.get('exit_policy','original_v1'),pair_id=p.get('pair_id'))); del q['open'][m]
                 status+=f' / 총 순수익 추정 {profit:+.2%}'
             ret=p.get('realized',0)+p.get('remaining',1)*net5(p['entry'],bid)
             lines.append(f'모의 보유 V20-5% {label(m)} | {status} | 매수호가 {v.fmt(bid)}원 / 순수익 추정 {ret:+.2%}')
@@ -301,7 +303,6 @@ def update_paper5(z, now, ctx=None):
                 record['last_alert_at']=now
     update_exit_controls(q,observations,now)
     q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
-    q['closed']=q['closed'][-1000:]
     return lines
 
 def research_state(z):
@@ -321,7 +322,7 @@ def research_update(z,now,ctx):
                 q['closed'].append(dict(m=m,time=now,net=ret,reason=status,strategy='legacy-tech'));del q['open'][m]
             lines.append(f"실험 모의 {label(m)} | {status} / 순수익 추정 {ret:+.2%}")
         except Exception:lines.append(f'실험 모의 {label(m)} | 조회 실패')
-    q['closed']=q['closed'][-1000:];q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
+    q['seen']={m:t for m,t in q['seen'].items() if now-t<48*3600}
     return lines
 
 
@@ -406,6 +407,7 @@ def candidate_precheck(r):
     return None if breakout_chart(r) else precheck(r)
 
 def assess_candidate(r,f,b,ctx):
+    if r["m"] in NON_TRADE_MARKETS: return None,"시장 참고 전용"
     if not breakout_chart(r): return assess(r,f,b,ctx)
     if ctx["regime"] in ("급락","데이터 부족"): return None,"시장 위험"
     if not usable_flow(f) or f["partial"] or f["n"]<15 or f["buy"]<.70 or f["net"]<.40:
@@ -740,8 +742,12 @@ def scan(tracking_receipts=None):
             ranked.append(r); decision.update(stage='ranked',reason='상세 평가 순번 대기')
         except Exception as exc: charts[m]=(None,'캔들 조회 실패'); counts['캔들 조회 실패']+=1; decision.update(stage='chart_error',reason=type(exc).__name__)
     ranked.sort(key=lambda r:(r['ratio'],r['cash']),reverse=True)
-    # Up to 40 per run; rotate remaining candidates to avoid repeatedly ignoring them.
-    offset=int(z.get('simple_offset',0))%max(1,len(ranked)); selected=(ranked[offset:]+ranked[:offset])[:40]; z['simple_offset']=(offset+40)%max(1,len(ranked))
+    # Alternate old and high-turnover candidates and evaluate the entire queue.
+    attempts=z.setdefault('detail_attempt',{})
+    lookup={r['m']:r for r in ranked}
+    oldest=sorted(lookup,key=lambda m:attempts.get(m,0))
+    order=dict.fromkeys(m for pair in zip(oldest,lookup) for m in pair)
+    selected=[lookup[m] for m in order]
     messages=[]; compact=[]; notify_entries=[]; interest_candidates=[]; priority_markets=set(); qualified=0; opened=0; capacity_skips=0; repeat_skips=0
     z["selective_alerts"]=alert_history(z,epoch)
     if time.time()-ctx['at']>120: ctx=market_context(v.utcnow())
@@ -749,7 +755,7 @@ def scan(tracking_receipts=None):
     for m,(r,why) in charts.items():
         if r and candidate_precheck(r) and m in condition: condition[m]["ready"]=False
     for r in selected:
-        m=r['m']; lev=None; decision=decisions[m]
+        m=r['m']; lev=None; decision=decisions[m]; attempts[m]=time.time()
         if ctx['regime'] in ('급락','데이터 부족'): counts['시장 진입 제한']+=1; decision.update(stage='market_blocked',reason='시장 진입 제한'); continue
         decision.update(stage='assessment',reason=None)
         try:
@@ -790,7 +796,7 @@ def scan(tracking_receipts=None):
             pos.update(exit_policy='confirmed_v2',pair_id=pair_id)
             evidence=alert_evidence(z,pos["audit"],ts)
             decision.update(stage='paper_opened',reason=None, evidence_pass=bool(evidence))
-            if evidence:
+            if evidence and not breakout_chart(r) and not alert_trend_reason(m,lev2):
                 # Freeze the original maximum acceptable ask for replay; do not chase.
                 k=(1-FEE5)/(1+FEE5)
                 ceiling=max(lev2["entry"],tick_round(min(lev2["upper"],k*lev2["stop"]/.975,k*(lev2["t2"]+2*lev2["stop"])/3),False))
@@ -835,8 +841,7 @@ def scan(tracking_receipts=None):
     log['scans'].append(dict(at=epoch,market_regime=ctx['regime'],market_trends=ctx.get('trends',{}),
         total=total,analyzed=analyzed,prequalified=len(ranked),selected=len(selected),qualified=qualified,
         opened=opened,capacity_skips=capacity_skips,repeat_skips=repeat_skips,rejections=dict(counts)))
-    # Keep recent scan diagnostics for 30 days, and all detailed completed trade records.
-    log['scans']=[x for x in log['scans'] if epoch-x['at']<=30*86400]
+    # Keep scan diagnostics, and all detailed completed trade records.
     z['latest']=messages[:10]; z['latest_time']=v.utcnow().isoformat(); z['market_context']=ctx
     z['latest_compact']=compact; z['selective_watch']=sorted(watched); v.save(s)
     # Independent decision audit: do not change research baseline or recommendation gates.
@@ -845,6 +850,7 @@ def scan(tracking_receipts=None):
         research.append('decision',[dict(version='decision-v1',at=epoch,finished_at=time.time(),market_regime=ctx['regime'],rows=decisions)],time.time())
     except Exception as exc:
         print('Decision audit failed:',type(exc).__name__)
+        raise
     # Preserve live paper state even if independent research fails.
     try:
         rs,quotes=research.start(v,charts,time.time(),ctx)
@@ -854,7 +860,8 @@ def scan(tracking_receipts=None):
         research.save(rs)
         print('Research active:',len(rs['active']))
     except Exception as exc:
-        print('Research collection failed:',type(exc).__name__,str(exc)[:160])
+        print('Research collection failed:',type(exc).__name__)
+        raise
     return compact_notification(ctx,notify_entries,events)
 
 def pc_online():
@@ -901,9 +908,10 @@ def main():
             if not r: return text+'\n거래봉 부족'
             why=candidate_precheck(r); lev,reason=assess_candidate(r,f,b,ctx)
             if not why and lev:
+                if breakout_chart(r): return text+'\n급등 후 추격 금지 · 연구 전용'
                 blocked=alert_trend_reason(m,lev)
                 if blocked: return text+'\n진입 보류: '+blocked
-                return text+'\n'+describe(r,f,lev)
+                return text+'\n'+describe(r,f,lev)+'\n조회 시점 한정 · 가격 변동 시 재검증'
             return text+'\n진입 보류: '+str(why or reason)
         except Exception: return f'{label(m)} | 데이터 조회 실패'
     old.analysis=analysis
