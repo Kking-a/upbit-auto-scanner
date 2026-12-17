@@ -24,7 +24,7 @@ LABELS={
     "down3_short_window":"단기 급락",
 }
 CHUNK=8*1024*1024
-MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
+from research_v1 import STABLE as MARKET_ONLY
 EXCLUDED={"KRW-BTT","KRW-THETA","KRW-SNT"} | MARKET_ONLY
 EARLY_LABELS={"buy_flow_reversal","early_volume_turn"}
 MAX_AGE=30
@@ -41,7 +41,7 @@ def load_names():
     try:
         response=requests.get(MARKET_URL,timeout=10)
         response.raise_for_status()
-        return {x["market"]:x["korean_name"] for x in response.json()
+        return {x["market"]:x["korean_name"]+" / "+x.get("english_name",x["market"][4:]) for x in response.json()
                 if x["market"].startswith("KRW-") and x.get("korean_name")}
     except Exception:
         print("Market names unavailable; using saved names or symbols.",flush=True)
@@ -609,7 +609,7 @@ def import_v20(db, rows, now):
         if not isinstance(r,dict):
             continue
         m, at, levels = r.get("m"), r.get("at"), r.get("levels")
-        if not isinstance(m,str) or not re.fullmatch(r"KRW-[A-Z0-9]+",m):
+        if not isinstance(m,str) or m in EXCLUDED or not re.fullmatch(r"KRW-[A-Z0-9]+",m):
             continue
         if not finite(at) or not 0 <= now-at < SIGNAL_LIFETIME:
             continue
@@ -676,6 +676,7 @@ def watch_quotes(path):
                         continue
                     if "error" in quote:
                         raise ValueError("orderbook subscription rejected")
+                    if quote["code"] in EXCLUDED or not -2<=time.time()-quote["timestamp"]/1000<=15: continue
                     advance_quote(db,quote["code"],quote["timestamp"]/1000,
                                   quote["orderbook_units"][0]["bid_price"])
         except Exception as exc:
