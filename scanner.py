@@ -8,7 +8,8 @@ import pandas as pd
 BASE='https://api.upbit.com/v1/'
 VERSION='17.0'
 STATE=Path(os.getenv('V17_STATE','v17_state.json'))
-MAX_SCAN=60; FLOW_SCAN=15; MIN_TURNOVER=300_000_000
+from research_v1 import EXCLUDED_MARKETS, STABLE
+MIN_TURNOVER=300_000_000
 FEE=.0005; SLIP=.001; NOTIONAL=100_000
 HORIZONS=(1,3,6,12,24,48)
 SESSION=requests.Session(); LAST={}
@@ -23,6 +24,7 @@ def api(path, **params):
             if r.status_code==418: raise RuntimeError('Upbit 차단: 재호출 중단')
             if r.status_code==429 or r.status_code>=500:
                 time.sleep(max(1,2**i)); continue
+            if r.status_code==404: raise ValueError('market unavailable')
             r.raise_for_status()
             if r.headers.get('Remaining-Req','').strip().endswith('sec=0'): time.sleep(1.05)
             return r.json()
@@ -94,15 +96,21 @@ def orderbooks(markets):
         try:
             out.update({x['market']:x for x in api('orderbook',markets=','.join(batch),count=15)})
         except RuntimeError: raise
-        except Exception as e: print('호가 조회 실패:',str(e)[:80])
+        except ValueError:
+            if len(batch)>1:
+                mid=len(batch)//2
+                out.update(orderbooks(batch[:mid]))
+                out.update(orderbooks(batch[mid:]))
+            else: print('Unavailable quote',batch[0])
+        except Exception as e: print('호가 조회 실패:',type(e).__name__)
     return out
 
 def bookinfo(b):
-    if not b or abs(time.time()*1000-b['timestamp'])>45_000: raise ValueError('호가 오래됨/없음')
+    if not b or not -2000<=time.time()*1000-b['timestamp']<=15_000: raise ValueError('호가 오래됨/없음')
     u=b['orderbook_units']; ask=float(u[0]['ask_price']); bid=float(u[0]['bid_price'])
-    if not 0<bid<=ask: raise ValueError('호가 이상')
+    if not 0<bid<ask or not math.isfinite(ask): raise ValueError('호가 이상')
     a=sum(x['ask_price']*x['ask_size'] for x in u[:5]); z=sum(x['bid_price']*x['bid_size'] for x in u[:5])
-    if min(a,z)<=0: raise ValueError('호가 잔량 없음')
+    if not all(math.isfinite(n) and n>0 for n in (a,z)): raise ValueError('호가 잔량 없음')
     return ask,bid,(ask-bid)/((ask+bid)/2),z/(z+a),a,z
 
 def flow(m,b):
@@ -187,7 +195,7 @@ def paper_report(s):
 
 def scan():
     started=time.monotonic(); now=utcnow(); end=now.floor('h'); s=load_state(); lines=[]; errors=[]
-    allm=[m for m in api('market/all',is_details='true') if m['market'].startswith('KRW-')]; names={m['market']:m['korean_name'] for m in allm}; safe={m['market'] for m in allm if not warning(m)}
+    allm=[m for m in api('market/all',is_details='true') if m['market'].startswith('KRW-')]; names={m['market']:m['korean_name'] for m in allm}; safe={m['market'] for m in allm if not warning(m) and m['market'] not in EXCLUDED_MARKETS|STABLE}
     ticks=[]
     for batch in chunks(list(names),50): ticks+=api('ticker',markets=','.join(batch))
     # Liquidity-stratified, not only largest coins. Smaller assets still need minimum turnover.
@@ -195,7 +203,7 @@ def scan():
     ranked=sorted(eligible,key=lambda t:t['acc_trade_price_24h'],reverse=True)
     selected=[]
     for band in np.array_split(np.array(ranked,dtype=object),3):
-        selected+=sorted(list(band),key=lambda t:abs(t['signed_change_rate']+.015))[:MAX_SCAN//3]
+        selected+=sorted(list(band),key=lambda t:abs(t['signed_change_rate']+.015))
     # Handle existing positions even when not shortlisted.
     books=orderbooks(list(s['open'])); update_positions(s,books,utcnow(),lines); save(s)
     btc=candles('KRW-BTC',end); candidates=[]
@@ -208,7 +216,7 @@ def scan():
         except RuntimeError: raise
         except Exception as e: errors.append((m,str(e)[:90]))
     candidates.sort(key=lambda r:(r[3],int(r[2].sum())),reverse=True)
-    top=candidates[:FLOW_SCAN]; oldwatch=s['watch']; watch={}; opened=[]; observations=[]
+    top=candidates; oldwatch=s['watch']; watch={}; opened=[]; observations=[]
     for m,x,ch,gate,base in top:
         try:
             # Fetch individually near trade sampling, not an old shared snapshot.
@@ -229,7 +237,7 @@ def scan():
             entry=buy_vwap(b,NOTIONAL); lev=exit_levels(entry,float(x.atr),float(x.low48))
             if not lev or not lo<=entry<=hi: reasons.append('손절폭/체결가 범위')
             # Trade sample timestamp freshness rechecked at simulated entry.
-            if abs(time.time()*1000-b['timestamp'])>45_000: reasons.append('호가 지연')
+            if not -2000<=time.time()*1000-b['timestamp']<=15_000: reasons.append('호가 지연')
             if not reasons:
                 stop,t1,t2=lev; p={'market':m,'time':at.isoformat(),'last':at.isoformat(),'entry':entry,'qty':NOTIONAL/entry,'stop':stop,'t1':t1,'t2':t2,'first':None,'gap':False}
                 s['open'][m]=p; s['seen'][m]=end.isoformat(); opened.append(m)
