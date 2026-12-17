@@ -1,5 +1,5 @@
 {
-  "started_utc": "2026-12-17T17:39:33.236538+00:00",
+  "started_utc": "2026-12-17T18:22:00.246050+00:00",
   "completed": true,
   "mode": "paper_only",
   "strategies": [
@@ -10,25 +10,55 @@
   "state": "legacy_strategy_state.json",
   "excluded_markets": [
     "KRW-BTT",
+    "KRW-BUSD",
     "KRW-DAI",
+    "KRW-DOLA",
+    "KRW-EURC",
+    "KRW-EURT",
+    "KRW-FDUSD",
+    "KRW-FRAX",
+    "KRW-GHO",
+    "KRW-PYUSD",
     "KRW-RLUSD",
     "KRW-SNT",
+    "KRW-SUSD",
+    "KRW-SUSDE",
     "KRW-THETA",
+    "KRW-TUSD",
+    "KRW-USAT",
+    "KRW-USD0",
+    "KRW-USD1",
+    "KRW-USDB",
     "KRW-USDC",
+    "KRW-USDD",
+    "KRW-USDE",
+    "KRW-USDF",
+    "KRW-USDG",
+    "KRW-USDH",
+    "KRW-USDM",
+    "KRW-USDN",
+    "KRW-USDO",
+    "KRW-USDP",
+    "KRW-USDR",
     "KRW-USDS",
-    "KRW-USDT"
+    "KRW-USDT",
+    "KRW-USDT0",
+    "KRW-USDTB",
+    "KRW-USDX",
+    "KRW-USDY",
+    "KRW-USTC"
   ],
   "counts": {
     "V17_original": {
-      "scans": 218,
+      "scans": 219,
       "open": 0,
       "closed": 0
     },
     "V18_relaxed": {
-      "scans": 218,
+      "scans": 219,
       "open": 0,
       "closed": 9
     }
   },
-  "finished_utc": "2026-12-17T17:40:06.753587+00:00"
+  "finished_utc": "2026-12-17T18:23:56.884967+00:00"
 }
