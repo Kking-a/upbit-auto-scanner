@@ -1,0 +1,7 @@
+{"m":"KRW-RSR","at":1797529904.0348296,"error":"ValueError"}
+{"m":"KRW-SANC","at":1797529904.981809,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":5855322.852135943,"spread":0.004765687053216906}
+{"m":"KRW-SENT","at":1797529907.2525117,"trades1":0,"cash1":0,"prior_mean":66106.740810963,"buy1":0,"partial":false,"min_depth":75184878.56085286,"spread":0.0053333333333334095}
+{"m":"KRW-SIGN","at":1797529909.289047,"error":"ValueError"}
+{"m":"KRW-SKR","at":1797529912.1422513,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":53782816.63619843,"spread":0.008438818565400814}
+{"m":"KRW-SOMI","at":1797529914.1308944,"error":"ValueError"}
+{"m":"KRW-SONIC","at":1797529914.3251557,"trades1":0,"cash1":0,"prior_mean":109371.66999999998,"buy1":0,"partial":false,"min_depth":44591203.27905079,"spread":0.008658008658008627}
