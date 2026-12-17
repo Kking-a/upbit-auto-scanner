@@ -3,7 +3,7 @@ import json, math, time
 import statistics as st
 import indicator_research as ind
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 ROOT=Path("research")
 STATE=ROOT/"state.json"
@@ -138,7 +138,7 @@ def post_stop_research(trades,quotes,now):
     ROOT.mkdir(exist_ok=True)
     days={}
     for delta in (0,1,2,3):
-        day=datetime.fromtimestamp(now-delta*86400,timezone.utc).strftime("%Y%m%d")
+        day=(datetime.fromtimestamp(now,timezone.utc)-timedelta(days=delta)).strftime("%Y%m%d")
         path=ROOT/("post-stop-"+day+".json")
         if path.exists(): days[day]=json.loads(path.read_text(encoding="utf-8"))
     dirty=set()
