@@ -19,7 +19,7 @@ from websockets.asyncio.client import connect
 WS = "wss://api.upbit.com/websocket/v1"
 MARKETS = "https://api.upbit.com/v1/market/all"
 EXCLUDED = {"KRW-BTT", "KRW-THETA", "KRW-SNT"}
-MARKET_ONLY = {"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
+from research_v1 import STABLE as MARKET_ONLY
 LIMIT = 2_000_000_000
 EVENT_LIMIT = 1_000_000_000
 SUMMARY_DAYS = 7
@@ -88,6 +88,11 @@ def ingest(rows, d):
         return True
     return False
 
+def archive(f):
+    folder=f.parent.parent/"archive"
+    folder.mkdir(parents=True,exist_ok=True)
+    f.rename(folder/(str(time.time_ns())+"-"+f.name))
+
 def store(record, kind="summary"):
     ROOT.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
@@ -99,7 +104,7 @@ def store(record, kind="summary"):
         cutoff = time.time() - SUMMARY_DAYS*86400
         for f in files[:]:
             if f != path and datetime.strptime(f.name[8:16], "%Y%m%d").replace(tzinfo=timezone.utc).timestamp()+86400 < cutoff:
-                f.unlink()
+                archive(f)
                 files.remove(f)
     size = sum(f.stat().st_size for f in files)
     for f in files:
@@ -107,7 +112,7 @@ def store(record, kind="summary"):
             break
         if f != path:
             n = f.stat().st_size
-            f.unlink()
+            archive(f)
             size -= n
     if size + len(payload) > limit:
         raise OSError("Research disk limit reached; recording stopped.")
@@ -497,7 +502,10 @@ async def run(seconds):
                         d = json.loads(msg)
                         if "error" in d:
                             raise RuntimeError(str(d["error"]))
-                        if d.get("code") in allowed and ingest(rows, d):
+                        field="trade_timestamp" if d.get("type")=="trade" else "timestamp"
+                        stamp=d.get(field)
+                        if (d.get("code") in allowed and isinstance(stamp,(int,float))
+                            and -2<=time.time()-stamp/1000<=15 and ingest(rows, d)):
                             total += 1
                             retry = 2
                     except asyncio.TimeoutError:
