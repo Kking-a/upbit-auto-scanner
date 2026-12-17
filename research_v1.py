@@ -428,6 +428,42 @@ def shock_study(s,quotes,charts,observations,ctx,now,usable):
     append("shock-coverage",[{"at":now,"version":"shock-v1","counts":counts,
         "note":"overlapping quote observations, not independent trades; absent horizon not counted"}],now)
 
+def sparse_observation(m,v):
+    """Keep valid trades independently of the book. Never create a paper entry."""
+    row=dict(m=m,at=time.time(),research_only=True)
+    try:
+        ticks=v.api("trades/ticks",market=m,count=200)
+        at=time.time()
+        tape={x["sequential_id"]:x for x in ticks if 0<=at-x["timestamp"]/1000<300
+              and x["ask_bid"] in ("ASK","BID") and 0<x["trade_price"]<math.inf and 0<x["trade_volume"]<math.inf}
+        recent=[t for t in tape.values() if at-t["timestamp"]/1000<60]
+        cash=lambda rows: sum(x["trade_price"]*x["trade_volume"] for x in rows)
+        value=cash(recent)
+        row.update(at=at,trades1=len(recent),cash1=value,prior_mean=max(0,cash(tape.values())-value)/4,
+                   buy1=cash(x for x in recent if x["ask_bid"]=="BID"),partial=len(tape)>=200)
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        row.update(error=type(exc).__name__,stage="ticks")
+        return row
+    for attempt in (1,2):
+        row["book_attempts"]=attempt
+        try:
+            book=v.orderbooks([m]).get(m)
+            _,_,spread,_,ad,bd=v.bookinfo(book)
+            row.update(min_depth=min(ad,bd),spread=spread,book_at=book["timestamp"]/1000)
+            return row
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            if attempt==2:
+                row.update(error=type(exc).__name__,stage="book")
+                if isinstance(exc,ValueError) and str(exc) in ("호가 오래됨/없음","호가 이상","호가 잔량 없음"):
+                    row["reason"]=str(exc)
+                return row
+            time.sleep(.8)
+
+
 def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
     # Preserve the 16-market API budget: 8 rotating controls, up to 8 priority candidates.
     candidates=sorted(set(charts)-set(existing)-EXCLUDED_MARKETS)
@@ -453,18 +489,7 @@ def sample(s,quotes,charts,existing,ctx,v,flow_sample,assess,usable):
         r,pre=charts[m]
         if m in STABLE: continue
         if not r:
-            # Independently study low activity. No synthetic bars or recommendations.
-            try:
-                ticks=v.api("trades/ticks",market=m,count=200)
-                at=time.time()
-                tape={x["sequential_id"]:x for x in ticks if 0<=at-x["timestamp"]/1000<300}
-                recent=[t for t in tape.values() if at-t["timestamp"]/1000<60]
-                cash=lambda rows: sum(x["trade_price"]*x["trade_volume"] for x in rows)
-                a,b,spread,_,ad,bd=v.bookinfo(v.orderbooks([m])[m])
-                value=cash(recent)
-                sparse.append(dict(m=m,at=at,trades1=len(recent),cash1=value,prior_mean=(cash(tape.values())-value)/4,
-                    buy1=cash(x for x in recent if x["ask_bid"]=="BID"),partial=len(tape)==200,min_depth=min(ad,bd),spread=spread))
-            except Exception as exc: sparse.append(dict(m=m,at=time.time(),error=type(exc).__name__))
+            sparse.append(sparse_observation(m,v))
             continue
         try:
             f=flow_sample(m,v.utcnow())
