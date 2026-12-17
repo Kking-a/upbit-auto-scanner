@@ -13,3 +13,10 @@
 {"m":"KRW-TRAC","at":1797531143.6038465,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"min_depth":5566360.623440781,"spread":0.003430531732418525}
 {"m":"KRW-TREE","at":1797531144.7563639,"error":"ValueError"}
 {"m":"KRW-VET","at":1797531431.1114476,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1248750.6246876526,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37124361.24422565,"spread":0.003703703703703789,"book_at":1797531422.693}
+{"m":"KRW-VET","at":1797531703.8345394,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16887845.44779508,"spread":0.001857010213556135,"book_at":1797531704.094}
+{"m":"KRW-W","at":1797531704.9568808,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9513713.199191393,"spread":0.004188481675392767,"book_at":1797531700.674}
+{"m":"KRW-WAL","at":1797531705.6966016,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WAXP","at":1797531708.3895986,"research_only":true,"trades1":2,"cash1":438283.5380319612,"prior_mean":13655.892853640777,"buy1":9999.999999961201,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WCT","at":1797531710.2846105,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19377636.597274475,"spread":0.0032840722495895377,"book_at":1797531709.363}
+{"m":"KRW-WET","at":1797531710.7849803,"research_only":true,"trades1":0,"cash1":0,"prior_mean":193918.20279293176,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WIF","at":1797531712.6840634,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19111128.27589284,"spread":0.012738853503184714,"book_at":1797531706.122}
