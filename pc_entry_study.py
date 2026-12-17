@@ -11,8 +11,8 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UpbitResearch"
-EXCLUDED = {"KRW-BTT", "KRW-THETA", "KRW-SNT", "KRW-USDT", "KRW-USDC",
-            "KRW-RLUSD", "KRW-DAI", "KRW-USDS"}
+from research_v1 import EXCLUDED_MARKETS, STABLE
+EXCLUDED = EXCLUDED_MARKETS | STABLE
 FEE = .0005
 DAY = 86400
 
