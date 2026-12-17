@@ -26,7 +26,7 @@ LABELS={"control","buy_flow_reversal","early_volume_turn","sell_pressure_resilie
         "prebreakout_flow","prebreakout_depth","prebreakout_compression",
         "persistent_buy_flow","ask_depth_refill_proxy","drawdown_recovery_proxy",thin.LABEL}
 HORIZONS={60,300,900,1800,3600}
-MARKET_ONLY={"KRW-USDT","KRW-USDC","KRW-RLUSD","KRW-DAI","KRW-USDS"}
+from research_v1 import STABLE as MARKET_ONLY
 
 def fresh():
     return {"version":1,"offsets":{},"days":{}}
@@ -108,8 +108,6 @@ def collect(s, day, rows):
 
 def refresh(s):
     cutoff=(datetime.now(timezone.utc)-timedelta(days=6)).strftime("%Y%m%d")
-    s["days"]={k:v for k,v in s["days"].items() if k>=cutoff}
-    s["offsets"]={k:v for k,v in s["offsets"].items() if k>=cutoff}
     for p in sorted(LIVE.glob("events-*.jsonl.gz")):
         day=p.name[7:15]
         if len(day)!=8 or not day.isdigit() or day<cutoff:
@@ -117,8 +115,7 @@ def refresh(s):
         offset=s["offsets"].get(day,0)
         size=p.stat().st_size
         if size<offset:
-            s["days"].pop(day,None)
-            offset=0
+            raise RuntimeError("Event file shrank. Preserving prior offsets")
         # Bounded compressed reads; continue from saved byte offset next run.
         for _ in range(64):
             if offset>=size: break
@@ -142,7 +139,8 @@ def signal_research(path):
     from collections import defaultdict
     result={"status":"ok","groups":{},"post_stop":{}}
     try:
-        with sqlite3.connect(str(path),timeout=15) as db:
+        from contextlib import closing
+        with closing(sqlite3.connect(str(path),timeout=15)) as db:
             db.row_factory=sqlite3.Row
             cutoff=time.time()-7*86400
             rows=db.execute("""SELECT s.*,e.features,p.min_bid,p.max_bid,p.last_at AS post_stop_last_at,p.first_rehit,p.second_rehit
@@ -196,20 +194,24 @@ def publish(s):
         if info.get("private") is not True or info.get("full_name","").lower()!="kking-a/upbit-pc-research":
             raise RuntimeError("Refusing upload: target must be the designated private repository")
         branch=info["default_branch"]
-        r=session.get(API+DEST,params={"ref":branch},timeout=15,allow_redirects=False)
+        r=session.get(API+DEST,headers={'Accept':'application/vnd.github.object+json'},params={"ref":branch},timeout=15,allow_redirects=False)
         if r.status_code not in (200,404):
             raise RuntimeError("File check HTTP "+str(r.status_code))
         data={"version":"pc-aggregate-v1","updated_utc":datetime.now(timezone.utc).isoformat(),
               "note":"UTC file days; stablecoins excluded from return aggregates, raw local market summaries retained; overlapping research labels and observations; returns are hypothetical bid/ask fee-adjusted endpoint returns, not actual trades or target-first success; missing outcomes excluded from n; unobserved restart gaps possible. Shock audit compares earlier features by horizon and direction; overlapping windows and different sampling rates mean group counts are not calibrated probabilities. Depth changes are proxies, not proof of executed wall consumption.",
-              "days":s["days"],"signal_research":signal_research(ROOT/"pc-signal-tracking-v1.sqlite3")}
+              "days":{k:v for k,v in s["days"].items() if k>=(datetime.now(timezone.utc)-timedelta(days=6)).strftime("%Y%m%d")},"signal_research":signal_research(ROOT/"pc-signal-tracking-v1.sqlite3")}
         payload=json.dumps(data,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()
-        if len(payload)>1_000_000:
+        if len(payload)>10_000_000:
             raise RuntimeError("Aggregate upload size exceeds limit")
         body={"message":"Update private PC research aggregates","branch":branch,
               "content":base64.b64encode(payload).decode("ascii")}
         if r.status_code==200:
             body["sha"]=r.json()["sha"]
-        r=session.put(API+DEST,json=body,timeout=30,allow_redirects=False)
+        # Keep the original file SHA across retries. Never replace a concurrent snapshot.
+        for attempt in range(4):
+            r=session.put(API+DEST,json=body,timeout=30,allow_redirects=False)
+            if r.status_code not in (409,429,502,503,504): break
+            time.sleep(2**attempt)
         if r.status_code not in (200,201):
             raise RuntimeError("Upload HTTP "+str(r.status_code))
     print("Private sync OK | aggregate bytes="+str(len(payload)),flush=True)
