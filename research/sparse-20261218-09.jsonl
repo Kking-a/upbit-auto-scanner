@@ -5,3 +5,7 @@
 {"m":"KRW-CBK","at":1797584484.9088614,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-CELO","at":1797584764.4567628,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":21740508.068063498,"spread":0.004647560030983689,"book_at":1797584760.313}
 {"m":"KRW-COW","at":1797584771.6575434,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-COW","at":1797585076.6217299,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23398789.71720852,"spread":0.01680672268907563,"book_at":1797585068.032}
+{"m":"KRW-CRO","at":1797585077.386605,"research_only":true,"trades1":2,"cash1":544249.816598094,"prior_mean":1024662.8096245911,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37429909.65444449,"spread":0.002107481559536384,"book_at":1797585072.013}
+{"m":"KRW-CRV","at":1797585077.8864322,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30219420.118064348,"spread":0.011363636363636364,"book_at":1797585064.612}
+{"m":"KRW-CTC","at":1797585078.663489,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10219577.627361933,"spread":0.0038143674507310505,"book_at":1797585077.025}
