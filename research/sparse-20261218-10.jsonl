@@ -1,0 +1,4 @@
+{"m":"KRW-MED","at":1797588129.9954348,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16276900.393674642,"spread":0.012121212121212133,"book_at":1797588123.213}
+{"m":"KRW-META","at":1797588131.9384985,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MEW","at":1797588134.0977533,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12048261.922117746,"spread":0.0029027576197387544,"book_at":1797588131.602}
+{"m":"KRW-MINA","at":1797588134.4862747,"research_only":true,"trades1":0,"cash1":0,"prior_mean":70377.58921315425,"buy1":0,"partial":false,"book_attempts":1,"min_depth":31632194.91180758,"spread":0.0020345879959308526,"book_at":1797588132.112}
