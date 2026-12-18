@@ -36,3 +36,6 @@
 {"m":"KRW-ID","at":1797576793.9469588,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-INJ","at":1797576796.2285132,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12788279.186636899,"spread":0.002306805074971165,"book_at":1797576794.73}
 {"m":"KRW-IOTA","at":1797576797.4176192,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28852112.721406687,"spread":0.005763688760806793,"book_at":1797576786.705}
+{"m":"KRW-IQ","at":1797577096.2753756,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4405857.226880145,"spread":0.004187020237264485,"book_at":1797577094.065}
+{"m":"KRW-JPYC","at":1797577097.0623264,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-JST","at":1797577098.5459776,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
