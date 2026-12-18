@@ -37,3 +37,10 @@
 {"m":"KRW-GEOD","at":1797629555.0127406,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-GLM","at":1797629560.0179398,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":40599245.45679633,"spread":0.00975609756097561,"book_at":1797629552.625}
 {"m":"KRW-GMT","at":1797629560.4693034,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GLM","at":1797629918.8115726,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":40599245.45679633,"spread":0.00975609756097561,"book_at":1797629916.425}
+{"m":"KRW-GMT","at":1797629919.4788756,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GRT","at":1797629921.1301408,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22301868.749160986,"spread":0.010471204188481638,"book_at":1797629914.592}
+{"m":"KRW-GRVT","at":1797629921.7879772,"research_only":true,"trades1":0,"cash1":0,"prior_mean":771174.6626686575,"buy1":0,"partial":false,"book_attempts":1,"min_depth":79177655.34467703,"spread":0.005361930294906166,"book_at":1797629921.355}
+{"m":"KRW-GTC","at":1797629922.1570995,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HAEDAL","at":1797629923.8078058,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HOLO","at":1797629926.1401727,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12264351.259336803,"spread":0.004405286343612398,"book_at":1797629916.482}
