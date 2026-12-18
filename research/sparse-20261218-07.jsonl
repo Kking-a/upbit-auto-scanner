@@ -1,0 +1,4 @@
+{"m":"KRW-LINEA","at":1797577392.9660444,"research_only":true,"trades1":3,"cash1":1644365.6625038786,"prior_mean":737477.5183823938,"buy1":1644365.6625038786,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MANA","at":1797577395.340485,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3990570.1359303202,"spread":0.0029717682020802797,"book_at":1797577384.295}
+{"m":"KRW-MASK","at":1797577395.875777,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MBL","at":1797577397.3801143,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4402771.107759924,"spread":0.007220216606498202,"book_at":1797577397.281}
