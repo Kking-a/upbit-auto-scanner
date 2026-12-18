@@ -33,3 +33,6 @@
 {"m":"KRW-ASTR","at":1797637534.9253385,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-ATH","at":1797637536.3102407,"research_only":true,"trades1":0,"cash1":0,"prior_mean":10675.35075,"buy1":0,"partial":false,"book_attempts":1,"min_depth":21032084.634051833,"spread":0.002728512960436504,"book_at":1797637532.182}
 {"m":"KRW-AUCTION","at":1797637537.2140129,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AZTEC","at":1797637850.564039,"research_only":true,"trades1":0,"cash1":0,"prior_mean":170154.987695343,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-B3","at":1797637851.9499176,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5327966.794664232,"spread":0.0020855057351407734,"book_at":1797637851.594}
+{"m":"KRW-BAT","at":1797637853.5292718,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7423644.79006932,"spread":0.0011514104778354466,"book_at":1797637851.504}
