@@ -8,3 +8,4 @@
 {"m":"KRW-RED","at":1797560042.550567,"research_only":true,"trades1":2,"cash1":362730.93359760003,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":75082625.40831925,"spread":0.009389671361502348,"book_at":1797560041.193}
 {"m":"KRW-RENDER","at":1797560042.942319,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17693850.932324648,"spread":0.0028149190710767065,"book_at":1797560039.79}
 {"m":"KRW-RSR","at":1797560043.747578,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2173568.3478848673,"buy1":0,"partial":false,"book_attempts":1,"min_depth":36268525.58346231,"spread":0.0072727272727271175,"book_at":1797560041.794}
+{"m":"KRW-SIGN","at":1797560345.5660837,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":56804816.11612252,"spread":0.01769911504424788,"book_at":1797560336.772}
