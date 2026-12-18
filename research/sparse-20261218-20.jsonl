@@ -4,3 +4,5 @@
 {"m":"KRW-TFUEL","at":1797624332.6005561,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1011864.831016275,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2406718.307260665,"spread":0.0062539086929330615,"book_at":1797624327.682}
 {"m":"KRW-TIA","at":1797624332.902644,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":108933653.69989896,"spread":0.0029282576866764276,"book_at":1797624324.724}
 {"m":"KRW-TOKAMAK","at":1797624333.7991424,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13836734.257567272,"spread":0.011516314779270634,"book_at":1797624332.084}
+{"m":"KRW-TRAC","at":1797624640.4127836,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6915014.708706071,"spread":0.010471204188481676,"book_at":1797624639.975}
+{"m":"KRW-UP2","at":1797624641.7149305,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
