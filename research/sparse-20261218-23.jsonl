@@ -1,2 +1,4 @@
 {"m":"KRW-TRAC","at":1797635114.0484061,"research_only":true,"trades1":6,"cash1":10187504.06957195,"prior_mean":221092.5562115619,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4686651.923341909,"spread":0.006944444444444444,"book_at":1797635106.885}
 {"m":"KRW-UP2","at":1797635117.242396,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2736.749999978,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8032101.302786022,"spread":0.00823045267489709,"book_at":1797635114.772}
+{"m":"KRW-UP2","at":1797635488.0912423,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7713650.576718975,"spread":0.00616649537512841,"book_at":1797635486.872}
+{"m":"KRW-VANA","at":1797635488.7649517,"research_only":true,"trades1":0,"cash1":0,"prior_mean":141016.84199717751,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12689942.19267191,"spread":0.005927682276229994,"book_at":1797635487.282}
