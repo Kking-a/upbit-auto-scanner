@@ -28,3 +28,5 @@
 {"m":"KRW-SPX","at":1797590416.4250453,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15173970.77405261,"spread":0.0030627871362940277,"book_at":1797590413.494}
 {"m":"KRW-STEEM","at":1797590417.7830942,"research_only":true,"trades1":0,"cash1":0,"prior_mean":122124.5925,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9842221.646328777,"spread":0.003861003861003779,"book_at":1797590416.204}
 {"m":"KRW-STRAX","at":1797590418.442993,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5222518.400916632,"spread":0.0025542784163473274,"book_at":1797590413.422}
+{"m":"KRW-SPX","at":1797590722.7344525,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18995054.61185397,"spread":0.0061162079510703364,"book_at":1797590721.894}
+{"m":"KRW-STEEM","at":1797590723.5400748,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9956046.150584485,"spread":0.005774783445620871,"book_at":1797590723.304}
