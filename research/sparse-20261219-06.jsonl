@@ -24,3 +24,6 @@
 {"m":"KRW-KNC","at":1797661971.239628,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-LAYER","at":1797661973.031215,"research_only":true,"trades1":0,"cash1":0,"prior_mean":50925.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-LINEA","at":1797661974.415202,"research_only":true,"trades1":0,"cash1":0,"prior_mean":12156.445,"buy1":0,"partial":false,"book_attempts":1,"min_depth":48745396.37509118,"spread":0.004210526315789384,"book_at":1797661966.901}
+{"m":"KRW-MANA","at":1797662294.2498589,"research_only":true,"trades1":0,"cash1":0,"prior_mean":250392.00723163976,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5658663.357574539,"spread":0.002902757619738793,"book_at":1797662283.475}
+{"m":"KRW-MASK","at":1797662294.6374702,"research_only":true,"trades1":0,"cash1":0,"prior_mean":239495.86487172497,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ME","at":1797662296.422909,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":34128756.07932384,"spread":0.004975124378109346,"book_at":1797662286.934}
