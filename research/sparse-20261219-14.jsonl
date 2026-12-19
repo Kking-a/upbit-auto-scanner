@@ -29,3 +29,8 @@
 {"m":"KRW-ARKM","at":1797690593.2130835,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10417250.057619663,"spread":0.0023980815347722164,"book_at":1797690590.461}
 {"m":"KRW-ATH","at":1797690596.0126195,"research_only":true,"trades1":0,"cash1":0,"prior_mean":81430.2848575671,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17049973.416101806,"spread":0.00269905533063422,"book_at":1797690594.722}
 {"m":"KRW-ATOM","at":1797690597.0659494,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ARKM","at":1797690951.370983,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ASTR","at":1797690954.3005474,"research_only":true,"trades1":1,"cash1":102072.02346501159,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13650851.852600519,"spread":0.004123711340206281,"book_at":1797690949.624}
+{"m":"KRW-ATH","at":1797690955.1627815,"research_only":true,"trades1":0,"cash1":0,"prior_mean":249999.99999999977,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ATOM","at":1797690957.241484,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AUCTION","at":1797690959.299009,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4860609.23098504,"spread":0.004416635995583364,"book_at":1797690957.024}
