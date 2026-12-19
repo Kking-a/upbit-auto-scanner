@@ -2,3 +2,4 @@
 {"m":"KRW-FCT2","at":1797670992.593093,"research_only":true,"trades1":1,"cash1":8023.5988200599995,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5708528.308766716,"spread":0.004402054292002971,"book_at":1797670987.612}
 {"m":"KRW-FLOCK","at":1797670994.495356,"research_only":true,"trades1":3,"cash1":1249016.75057077,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-FOLD","at":1797670997.0422285,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HOLO","at":1797671309.231161,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15367768.91203099,"spread":0.004219409282700482,"book_at":1797671305.002}
