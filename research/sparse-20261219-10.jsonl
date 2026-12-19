@@ -21,3 +21,5 @@
 {"m":"KRW-TAIKO","at":1797676755.945593,"research_only":true,"trades1":3,"cash1":403717.7263241,"prior_mean":3800.499999797001,"buy1":97734.399999956,"partial":false,"book_attempts":1,"min_depth":16952675.661846444,"spread":0.0015349194167307524,"book_at":1797676755.272}
 {"m":"KRW-TIA","at":1797676757.6966264,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TRAC","at":1797676760.422495,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19751564.72956016,"spread":0.0034782608695652175,"book_at":1797676750.495}
+{"m":"KRW-TRAC","at":1797677071.4693272,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19766861.4686888,"spread":0.0034782608695652175,"book_at":1797677070.695}
+{"m":"KRW-UP2","at":1797677073.8355787,"research_only":true,"trades1":0,"cash1":0,"prior_mean":253499.99999988274,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7059457.645337139,"spread":0.0040983606557376175,"book_at":1797677072.873}
