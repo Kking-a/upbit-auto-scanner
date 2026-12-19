@@ -8,3 +8,4 @@
 {"m":"KRW-TREE","at":1797700089.7859697,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":29399728.775710583,"spread":0.0032520325203252497,"book_at":1797700084.735}
 {"m":"KRW-UP2","at":1797700092.850634,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2450.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":1718058.948281334,"spread":0.0020387359836901413,"book_at":1797700081.213}
 {"m":"KRW-VANA","at":1797700095.5768614,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12667606.51734263,"spread":0.0035190615835777126,"book_at":1797700094.622}
+{"m":"KRW-VANA","at":1797700394.1376173,"research_only":true,"trades1":5,"cash1":2362245.87090369,"prior_mean":901246.1447780175,"buy1":2362245.87090369,"partial":false,"book_attempts":1,"min_depth":16725022.980961312,"spread":0.004705882352941176,"book_at":1797700391.122}
