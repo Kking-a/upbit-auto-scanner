@@ -22,3 +22,5 @@
 {"m":"KRW-MEW","at":1797651407.9773803,"research_only":true,"trades1":1,"cash1":49999.9999999989,"prior_mean":41860.0,"buy1":49999.9999999989,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-MOC","at":1797651410.8742547,"research_only":true,"trades1":1,"cash1":4978.199052112,"prior_mean":14370.801115497748,"buy1":4978.199052112,"partial":false,"book_attempts":1,"min_depth":14143392.44678047,"spread":0.004819277108433803,"book_at":1797651410.492}
 {"m":"KRW-MOCA","at":1797651411.2715552,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-NEWT","at":1797651729.1991146,"research_only":true,"trades1":0,"cash1":0,"prior_mean":25752.483937050754,"buy1":0,"partial":false,"book_attempts":1,"min_depth":32231463.398784988,"spread":0.002580645161290176,"book_at":1797651722.22}
+{"m":"KRW-NIL","at":1797651729.5993154,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":72109895.06847762,"spread":0.0062176165803108216,"book_at":1797651722.372}
