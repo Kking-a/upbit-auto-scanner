@@ -26,3 +26,4 @@
 {"m":"KRW-TOSHI","at":1797744913.737207,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1349.9999999999063,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13321865.750363719,"spread":0.0023121387283236055,"book_at":1797744903.045}
 {"m":"KRW-TRAC","at":1797744914.4380736,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":9071798.83338182,"spread":0.003552397868561279,"book_at":1797744915.545}
 {"m":"KRW-TREE","at":1797744916.1079686,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1263.2749999999999,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-VANA","at":1797745209.2730434,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1349.9999994300001,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16152253.672729589,"spread":0.00357355568790947,"book_at":1797745209.292}
