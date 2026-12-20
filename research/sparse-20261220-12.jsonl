@@ -11,3 +11,5 @@
 {"m":"KRW-ARDR","at":1797768875.8223321,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9445331.362522244,"spread":0.003976143141152997,"book_at":1797768874.213}
 {"m":"KRW-ARKM","at":1797768876.3856514,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16753613.074060919,"spread":0.004901960784313621,"book_at":1797768865.701}
 {"m":"KRW-ASTR","at":1797768877.4071639,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12582871.787650984,"spread":0.004310344827586306,"book_at":1797768864.994}
+{"m":"KRW-ATH","at":1797769171.6294892,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AUCTION","at":1797769173.5591254,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
