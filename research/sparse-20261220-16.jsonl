@@ -7,3 +7,5 @@
 {"m":"KRW-ESP","at":1797782836.6646335,"research_only":true,"trades1":0,"cash1":0,"prior_mean":248924.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":82662348.31281017,"spread":0.009569377990430622,"book_at":1797782830.12}
 {"m":"KRW-ETHFI","at":1797782840.6059906,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":33878074.999448925,"spread":0.0038684719535783366,"book_at":1797782836.374}
 {"m":"KRW-F","at":1797782841.277875,"research_only":true,"trades1":3,"cash1":216696.48,"prior_mean":29326.890000000007,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26492817.86223584,"spread":0.004056795131845935,"book_at":1797782836.242}
+{"m":"KRW-ETHFI","at":1797783139.786603,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-F","at":1797783142.7569017,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":26987328.14636858,"spread":0.004056795131845935,"book_at":1797783143.242}
