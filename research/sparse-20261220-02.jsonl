@@ -17,3 +17,6 @@
 {"m":"KRW-SPK","at":1797733271.0332584,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-SPX","at":1797733272.9936533,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":18955954.71003726,"spread":0.005780346820809248,"book_at":1797733273.754}
 {"m":"KRW-STEEM","at":1797733275.2642548,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SUN","at":1797733599.3110697,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20917015.737228315,"spread":0.011235955056179737,"book_at":1797733589.254}
+{"m":"KRW-SUPER","at":1797733600.2932456,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1093857.240774285,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-T","at":1797733603.1467564,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20185118.358692545,"spread":0.004347826086956622,"book_at":1797733603.224}
