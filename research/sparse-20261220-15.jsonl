@@ -8,3 +8,7 @@
 {"m":"KRW-ZBT","at":1797779438.1563172,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28909038.442491602,"spread":0.004276550249465391,"book_at":1797779436.365}
 {"m":"KRW-ZK","at":1797779439.7011075,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24706668.407831594,"spread":0.00240673886883268,"book_at":1797779439.741}
 {"m":"KRW-ZKP","at":1797779440.8751283,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14372928.235014608,"spread":0.0068728522336769515,"book_at":1797779439.114}
+{"m":"KRW-1INCH","at":1797779754.3930254,"research_only":true,"trades1":5,"cash1":156762.37199999997,"prior_mean":102129.32565000001,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18808302.69308249,"spread":0.002936857562408265,"book_at":1797779752.14}
+{"m":"KRW-2Z","at":1797779755.0535913,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":47069938.51091826,"spread":0.005730659025788047,"book_at":1797779746.995}
+{"m":"KRW-AGLD","at":1797779757.3683884,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AI","at":1797779759.3180792,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
