@@ -1,0 +1,5 @@
+{"m":"KRW-GTC","at":1797750243.1798646,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HAEDAL","at":1797750244.8479116,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":42888890.04016439,"spread":0.005012531328320874,"book_at":1797750242.365}
+{"m":"KRW-HOLO","at":1797750246.3507314,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HOME","at":1797750247.9973166,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":36997104.26192275,"spread":0.0023612750885477654,"book_at":1797750245.061}
+{"m":"KRW-HP","at":1797750248.4832594,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":1660811.339185004,"spread":0.005805515239477508,"book_at":1797750245.8}
