@@ -20,3 +20,9 @@
 {"m":"KRW-ZORA","at":1797801424.533927,"research_only":true,"trades1":0,"cash1":0,"prior_mean":739198.6395454025,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25350603.062013086,"spread":0.004158004158004254,"book_at":1797801417.712}
 {"m":"KRW-ZRX","at":1797801426.2057354,"research_only":true,"trades1":0,"cash1":0,"prior_mean":76797.12013017874,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-1INCH","at":1797801427.8423502,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-2Z","at":1797801752.8865569,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":46989937.26033737,"spread":0.005730659025788047,"book_at":1797801744.804}
+{"m":"KRW-A","at":1797801753.9048033,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AERO","at":1797801756.5480924,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AGLD","at":1797801758.5098572,"research_only":true,"trades1":0,"cash1":0,"prior_mean":171497.4946596725,"buy1":0,"partial":false,"book_attempts":1,"min_depth":47973706.54298575,"spread":0.0076045627376425855,"book_at":1797801755.604}
+{"m":"KRW-AI","at":1797801758.8697016,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AKT","at":1797801760.840838,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30131361.354292832,"spread":0.00404040404040404,"book_at":1797801753.634}
