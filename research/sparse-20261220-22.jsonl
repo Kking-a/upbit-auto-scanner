@@ -13,3 +13,11 @@
 {"m":"KRW-F","at":1797804891.0494158,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-FIL","at":1797804892.8386345,"research_only":true,"trades1":0,"cash1":0,"prior_mean":232920.171477465,"buy1":0,"partial":false,"book_attempts":1,"min_depth":46065496.94648202,"spread":0.0016460905349794238,"book_at":1797804890.961}
 {"m":"KRW-FLOCK","at":1797804893.2325714,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2809.525,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-FLUID","at":1797805236.491942,"research_only":true,"trades1":0,"cash1":0,"prior_mean":20046.9924675975,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-FOLD","at":1797805238.5264192,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7806889.423291769,"spread":0.006514657980456002,"book_at":1797805225.373}
+{"m":"KRW-G","at":1797805238.8979924,"research_only":true,"trades1":0,"cash1":0,"prior_mean":626.6455954322,"buy1":0,"partial":false,"book_attempts":1,"min_depth":35771799.4080731,"spread":0.006535947712418307,"book_at":1797805224.572}
+{"m":"KRW-GAME2","at":1797805239.881715,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GAS","at":1797805242.1850183,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GEOD","at":1797805244.4981537,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GLM","at":1797805246.8373537,"research_only":true,"trades1":0,"cash1":0,"prior_mean":124999.99999987501,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GMT","at":1797805249.1361852,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
