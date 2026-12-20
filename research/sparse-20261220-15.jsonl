@@ -1,0 +1,5 @@
+{"m":"KRW-WET","at":1797779135.9950309,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22202272.138763703,"spread":0.004728132387706755,"book_at":1797779135.623}
+{"m":"KRW-WIF","at":1797779136.3797386,"research_only":true,"trades1":0,"cash1":0,"prior_mean":14905.66037712,"buy1":0,"partial":false,"book_attempts":1,"min_depth":29500453.0484102,"spread":0.006349206349206349,"book_at":1797779129.002}
+{"m":"KRW-XAUT","at":1797779137.5607452,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":41488775.45376,"spread":0.002024701356549909,"book_at":1797779133.974}
+{"m":"KRW-XCN","at":1797779137.9597816,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-XEC","at":1797779139.3492851,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3395466.289952712,"spread":0.0016326530612245649,"book_at":1797779136.914}
