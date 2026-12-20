@@ -30,3 +30,6 @@
 {"m":"KRW-XCN","at":1797756375.4115784,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8558290.608272463,"spread":0.005763688760806922,"book_at":1797756370.082}
 {"m":"KRW-XEC","at":1797756375.7776847,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8868522.392134892,"spread":0.003257328990228022,"book_at":1797756371.364}
 {"m":"KRW-XTZ","at":1797756383.199453,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18073962.475728262,"spread":0.003898635477582846,"book_at":1797756373.44}
+{"m":"KRW-XTZ","at":1797756722.0686922,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17829020.46814207,"spread":0.003898635477582846,"book_at":1797756718.39}
+{"m":"KRW-YGG","at":1797756722.439871,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":31749013.58348324,"spread":0.004056795131845756,"book_at":1797756720.674}
+{"m":"KRW-ZAMA","at":1797756723.4154434,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":51648472.49851373,"spread":0.004158004158004217,"book_at":1797756721.452}
