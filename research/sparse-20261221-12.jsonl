@@ -14,3 +14,5 @@
 {"m":"KRW-DEEP","at":1797855462.0322566,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-DEEP","at":1797855801.0849526,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1301.0249999825,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-DKA","at":1797855803.03998,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7104427.28382111,"spread":0.00714285714285715,"book_at":1797855800.404}
+{"m":"KRW-ESP","at":1797856152.9343507,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":122487013.73808487,"spread":0.00966183574879227,"book_at":1797856146.58}
+{"m":"KRW-ETHFI","at":1797856154.7733064,"research_only":true,"trades1":0,"cash1":0,"prior_mean":45588.572404147504,"buy1":0,"partial":false,"book_attempts":1,"min_depth":43641867.85673969,"spread":0.004016064257028112,"book_at":1797856153.674}
