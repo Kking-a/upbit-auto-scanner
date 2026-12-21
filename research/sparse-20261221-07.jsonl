@@ -22,3 +22,8 @@
 {"m":"KRW-IOTA","at":1797837734.675724,"research_only":true,"trades1":0,"cash1":0,"prior_mean":120040.19049429,"buy1":0,"partial":false,"book_attempts":1,"min_depth":32388275.336495917,"spread":0.0030349013657056576,"book_at":1797837733.535}
 {"m":"KRW-JPYC","at":1797837737.5558205,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-JST","at":1797837739.5811007,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":81504997.58679873,"spread":0.004597701149425287,"book_at":1797837730.235}
+{"m":"KRW-KMNO","at":1797838047.6182067,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3812793.540786,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22218606.561688565,"spread":0.004454342984409863,"book_at":1797838040.005}
+{"m":"KRW-KNC","at":1797838048.0108848,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-LAYER","at":1797838050.159478,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30564701.170822214,"spread":0.00220994475138109,"book_at":1797838036.194}
+{"m":"KRW-LINEA","at":1797838050.9128113,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":36597930.64574723,"spread":0.004319654427645697,"book_at":1797838046.12}
+{"m":"KRW-LPT","at":1797838052.8114643,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
