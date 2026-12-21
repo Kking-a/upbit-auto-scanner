@@ -1,0 +1,4 @@
+{"m":"KRW-BFC","at":1797854520.248148,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BIO","at":1797854522.5454025,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BMT","at":1797854524.541992,"research_only":true,"trades1":0,"cash1":0,"prior_mean":534547.5482174081,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26228218.117508523,"spread":0.011363636363636322,"book_at":1797854522.19}
+{"m":"KRW-BORA","at":1797854525.548252,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6566817.754459827,"spread":0.008438818565400814,"book_at":1797854523.665}
