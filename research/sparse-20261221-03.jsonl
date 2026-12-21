@@ -47,3 +47,7 @@
 {"m":"KRW-DEEP","at":1797824892.5921457,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-DKA","at":1797824894.3043404,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9852954.377151158,"spread":0.0035149384885765312,"book_at":1797824885.974}
 {"m":"KRW-DOOD","at":1797824895.092994,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":150623056.9796636,"spread":0.00701754385964913,"book_at":1797824890.19}
+{"m":"KRW-DEEP","at":1797825180.2098892,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11608046.15657559,"spread":0.014705882352941124,"book_at":1797825169.873}
+{"m":"KRW-DKA","at":1797825180.7162106,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9852954.377151158,"spread":0.0035149384885765312,"book_at":1797825169.674}
+{"m":"KRW-DOOD","at":1797825181.4605575,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-DRV","at":1797825183.4075947,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1.135e-06,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
