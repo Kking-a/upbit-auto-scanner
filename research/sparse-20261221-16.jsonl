@@ -11,3 +11,5 @@
 {"m":"KRW-QKC","at":1797869732.185198,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6007971.2958814725,"spread":0.004474272930648872,"book_at":1797869732.503}
 {"m":"KRW-QTUM","at":1797869732.8267033,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2432864.5648435596,"spread":0.0013764624913971094,"book_at":1797869732.314}
 {"m":"KRW-RAY","at":1797869734.4911323,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5705913.2895642705,"spread":0.0036607687614399025,"book_at":1797869733.282}
+{"m":"KRW-RSR","at":1797870068.2962027,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19976239.12380215,"spread":0.007843137254901968,"book_at":1797870064.204}
+{"m":"KRW-SAFE","at":1797870068.661796,"research_only":true,"trades1":1,"cash1":5999.999999817001,"prior_mean":0.0,"buy1":5999.999999817001,"partial":false,"book_attempts":1,"min_depth":8291972.704912785,"spread":0.005665722379603279,"book_at":1797870068.672}
