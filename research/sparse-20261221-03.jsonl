@@ -1,1 +1,6 @@
 {"m":"KRW-XCN","at":1797822127.9896786,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ZKC","at":1797822409.0218115,"research_only":true,"trades1":2,"cash1":170568.95468722,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16661715.490424437,"spread":0.004338394793926309,"book_at":1797822406.523}
+{"m":"KRW-ZKP","at":1797822409.7548556,"research_only":true,"trades1":0,"cash1":0,"prior_mean":81288.740334293,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13653857.933637407,"spread":0.00340715502555359,"book_at":1797822409.974}
+{"m":"KRW-ZORA","at":1797822410.6763067,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2550.0000000218997,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18138717.5078238,"spread":0.0021208907741250872,"book_at":1797822403.122}
+{"m":"KRW-1INCH","at":1797822412.3979182,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-2Z","at":1797822413.803988,"research_only":true,"trades1":0,"cash1":0,"prior_mean":40935.551829998,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37709053.288445845,"spread":0.005797101449275445,"book_at":1797822408.154}
