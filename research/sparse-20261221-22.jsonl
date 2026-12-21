@@ -43,3 +43,5 @@
 {"m":"KRW-TAO","at":1797892613.0765104,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":34994130.448574,"spread":0.00220799293442261,"book_at":1797892613.032}
 {"m":"KRW-TFUEL","at":1797892613.4464288,"research_only":true,"trades1":1,"cash1":161772.32964908253,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TIA","at":1797892615.4181256,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":65490577.20998482,"spread":0.00315955766192733,"book_at":1797892610.454}
+{"m":"KRW-VANA","at":1797892940.2758408,"research_only":true,"trades1":0,"cash1":0,"prior_mean":108931.77736797999,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9149440.521489872,"spread":0.0049504950495049506,"book_at":1797892935.992}
+{"m":"KRW-VTHO","at":1797892941.1617768,"research_only":true,"trades1":0,"cash1":0,"prior_mean":24428.950434822713,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16759990.670825215,"spread":0.004192872117400423,"book_at":1797892932.132}
