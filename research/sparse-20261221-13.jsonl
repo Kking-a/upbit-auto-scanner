@@ -19,3 +19,4 @@
 {"m":"KRW-POD","at":1797859848.2436407,"research_only":true,"trades1":3,"cash1":300813.95817527996,"prior_mean":1474042.146186885,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4224675.95573701,"spread":0.00510204081632653,"book_at":1797859835.775}
 {"m":"KRW-POLYX","at":1797859849.9417841,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11677196.764307674,"spread":0.003466204506065784,"book_at":1797859844.594}
 {"m":"KRW-POWR","at":1797859850.6942341,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6741523.786904258,"spread":0.0037878787878787073,"book_at":1797859843.404}
+{"m":"KRW-QKC","at":1797860144.736417,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3239163.1295594526,"spread":0.004474272930648872,"book_at":1797860134.603}
