@@ -33,3 +33,4 @@
 {"m":"KRW-AUCTION","at":1797853873.404778,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10675821.13431936,"spread":0.0038109756097560975,"book_at":1797853873.404}
 {"m":"KRW-AVNT","at":1797853874.8985064,"research_only":true,"trades1":0,"cash1":0,"prior_mean":215157.748604727,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-AWE","at":1797853876.307276,"research_only":true,"trades1":6,"cash1":439388.80000000005,"prior_mean":37391.67144002774,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8624093.937853588,"spread":0.0036764705882353465,"book_at":1797853864.393}
+{"m":"KRW-AXS","at":1797854190.9821672,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
