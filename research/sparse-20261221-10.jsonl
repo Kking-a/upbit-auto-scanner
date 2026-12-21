@@ -19,3 +19,5 @@
 {"m":"KRW-MEGA","at":1797848676.0871248,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":68808590.29295257,"spread":0.003968253968254024,"book_at":1797848675.05}
 {"m":"KRW-MET2","at":1797848676.646687,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-META","at":1797848678.064103,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2022284.0122917723,"spread":0.002832861189801765,"book_at":1797848673.65}
+{"m":"KRW-MEW","at":1797849022.1405244,"research_only":true,"trades1":1,"cash1":41176.45,"prior_mean":719221.3448788791,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20940958.340055406,"spread":0.002853067047075609,"book_at":1797849017.032}
+{"m":"KRW-MOC","at":1797849026.6339395,"research_only":true,"trades1":1,"cash1":8579.999999964,"prior_mean":0.0,"buy1":8579.999999964,"partial":false,"book_attempts":1,"min_depth":2430386.237727824,"spread":0.0049875311720698964,"book_at":1797849023.752}
