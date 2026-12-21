@@ -38,3 +38,11 @@
 {"m":"KRW-AWE","at":1797884427.781425,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-AXL","at":1797884429.8265505,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-AXS","at":1797884431.48114,"research_only":true,"trades1":0,"cash1":0,"prior_mean":70243.4725607975,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30403244.56524803,"spread":0.0029282576866764276,"book_at":1797884427.205}
+{"m":"KRW-AVNT","at":1797884722.5807319,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AWE","at":1797884723.7828043,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AXL","at":1797884725.4670222,"research_only":true,"trades1":0,"cash1":0,"prior_mean":11224.32,"buy1":0,"partial":false,"book_attempts":1,"min_depth":49563084.37566536,"spread":0.00632911392405061,"book_at":1797884720.772}
+{"m":"KRW-AXS","at":1797884726.1646874,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-AZTEC","at":1797884727.5825675,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-B3","at":1797884729.092632,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5965988.762179623,"spread":0.00442477876106195,"book_at":1797884724.604}
+{"m":"KRW-BABY","at":1797884729.568903,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20671805.945904348,"spread":0.005020920502092092,"book_at":1797884727.304}
+{"m":"KRW-BAT","at":1797884732.7956684,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28831893.530422214,"spread":0.003674219228413927,"book_at":1797884731.424}
