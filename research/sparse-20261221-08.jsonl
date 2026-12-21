@@ -1,0 +1,2 @@
+{"m":"KRW-POLYX","at":1797840290.9165027,"research_only":true,"trades1":0,"cash1":0,"prior_mean":96360.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10367498.400418414,"spread":0.003430531732418452,"book_at":1797840289.214}
+{"m":"KRW-PROVE","at":1797840293.396987,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
