@@ -19,3 +19,4 @@
 {"m":"KRW-TRAC","at":1797852241.8547275,"research_only":true,"trades1":1,"cash1":183143.0503231,"prior_mean":29414.8247302425,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6120091.634208189,"spread":0.007272727272727273,"book_at":1797852241.055}
 {"m":"KRW-XAUT","at":1797852590.631579,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":58451189.76915,"spread":0.0008131734092295182,"book_at":1797852586.154}
 {"m":"KRW-XCN","at":1797852591.6104395,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14422636.743850226,"spread":0.005847953216374275,"book_at":1797852587.842}
+{"m":"KRW-1INCH","at":1797852914.9448707,"research_only":true,"trades1":0,"cash1":0,"prior_mean":119171.40000000001,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20007594.16303929,"spread":0.003012048192771127,"book_at":1797852904.161}
