@@ -33,3 +33,4 @@
 {"m":"KRW-TIA","at":1797932668.2612221,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TOKAMAK","at":1797932669.619109,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14842162.836002752,"spread":0.011472275334608031,"book_at":1797932661.864}
 {"m":"KRW-TOSHI","at":1797932670.3126512,"research_only":true,"trades1":0,"cash1":0,"prior_mean":26380.56161556586,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22907455.0820809,"spread":0.0023781212841853965,"book_at":1797932660.525}
+{"m":"KRW-VANA","at":1797932965.5809991,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14553764.03592018,"spread":0.004993757802746567,"book_at":1797932963.162}
