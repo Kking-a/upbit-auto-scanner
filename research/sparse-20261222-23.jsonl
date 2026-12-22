@@ -30,3 +30,4 @@
 {"m":"KRW-TFUEL","at":1797983298.9489439,"research_only":true,"trades1":0,"cash1":0,"prior_mean":249750.12493752068,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2051273.363318245,"spread":0.0012682308180088505,"book_at":1797983297.622}
 {"m":"KRW-TIA","at":1797983299.7177439,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":81100684.12661412,"spread":0.0030911901081916537,"book_at":1797983294.674}
 {"m":"KRW-TRAC","at":1797983301.9636533,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1990524.8878676472,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11584817.42583387,"spread":0.0035398230088495575,"book_at":1797983287.465}
+{"m":"KRW-WIF","at":1797983984.0407991,"research_only":true,"trades1":0,"cash1":0,"prior_mean":49999.999999875,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9899805.27165355,"spread":0.013422818791946308,"book_at":1797983984.223}
