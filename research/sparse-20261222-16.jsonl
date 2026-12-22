@@ -27,3 +27,5 @@
 {"m":"KRW-CRV","at":1797956489.2922618,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":64560864.85873843,"spread":0.005698005698005698,"book_at":1797956488.882}
 {"m":"KRW-CTC","at":1797956490.4476464,"research_only":true,"trades1":1,"cash1":175920.0,"prior_mean":0.0,"buy1":175920.0,"partial":false,"book_attempts":1,"min_depth":1643191.521389848,"spread":0.005471956224350089,"book_at":1797956488.035}
 {"m":"KRW-DEEP","at":1797956491.6149993,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24611723.188000586,"spread":0.007843137254902072,"book_at":1797956488.883}
+{"m":"KRW-EDGE","at":1797956826.473956,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9303717.186489215,"spread":0.0035398230088496915,"book_at":1797956824.703}
+{"m":"KRW-ELSA","at":1797956828.183006,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":51345283.04713764,"spread":0.008368200836820083,"book_at":1797956826.5}
