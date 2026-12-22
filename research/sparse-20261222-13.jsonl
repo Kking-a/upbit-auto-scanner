@@ -1,0 +1,3 @@
+{"m":"KRW-AZTEC","at":1797944610.4940276,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":43720653.42623167,"spread":0.009950248756218869,"book_at":1797944606.024}
+{"m":"KRW-BAT","at":1797944612.8673806,"research_only":true,"trades1":0,"cash1":0,"prior_mean":16511.56007663025,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BEAM","at":1797944614.8422606,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23216436.28270751,"spread":0.006282722513089057,"book_at":1797944615.08}
