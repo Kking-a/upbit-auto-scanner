@@ -30,3 +30,5 @@
 {"m":"KRW-XCN","at":1797903613.8871422,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10425634.136159657,"spread":0.008658008658008602,"book_at":1797903611.342}
 {"m":"KRW-XPL","at":1797903615.0389714,"research_only":true,"trades1":0,"cash1":0,"prior_mean":9730791.434507912,"buy1":0,"partial":false,"book_attempts":1,"min_depth":208164027.95169005,"spread":0.006451612903225898,"book_at":1797903607.442}
 {"m":"KRW-YGG","at":1797903615.578203,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25742978.25027516,"spread":0.008620689655172382,"book_at":1797903614.664}
+{"m":"KRW-ZRX","at":1797903934.2515273,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26053241.907484423,"spread":0.0048426150121064345,"book_at":1797903933.944}
+{"m":"KRW-1INCH","at":1797903935.2460463,"research_only":true,"trades1":0,"cash1":0,"prior_mean":87503.65000012399,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15155840.731492566,"spread":0.003044140030441444,"book_at":1797903927.581}
