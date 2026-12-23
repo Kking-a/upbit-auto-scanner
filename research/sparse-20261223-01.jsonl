@@ -26,3 +26,6 @@
 {"m":"KRW-MORPHO","at":1797990252.1616783,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13238772.920061091,"spread":0.004847309743092583,"book_at":1797990244.94}
 {"m":"KRW-MTL","at":1797990253.9866018,"research_only":true,"trades1":1,"cash1":365446.0,"prior_mean":135478.05210672,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5814365.172484211,"spread":0.004228329809725159,"book_at":1797990251.432}
 {"m":"KRW-MVL","at":1797990254.6882122,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-NEO","at":1797990582.9701307,"research_only":true,"trades1":0,"cash1":0,"prior_mean":24987.506245599998,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4222974.77397085,"spread":0.0010793308148947653,"book_at":1797990574.014}
+{"m":"KRW-NXPC","at":1797990584.8220224,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ON","at":1797990586.909817,"research_only":true,"trades1":0,"cash1":0,"prior_mean":173921.86156442197,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6528467.032917817,"spread":0.0056022408963585435,"book_at":1797990586.763}
