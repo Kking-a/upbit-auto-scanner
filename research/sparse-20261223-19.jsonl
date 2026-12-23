@@ -40,3 +40,5 @@
 {"m":"KRW-TOKAMAK","at":1798054015.7791417,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TREE","at":1798054017.8679452,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23652104.880231187,"spread":0.006514657980456002,"book_at":1798054009.915}
 {"m":"KRW-TRUST","at":1798054023.6341965,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":65815748.490838595,"spread":0.009478672985781991,"book_at":1798054021.514}
+{"m":"KRW-UP2","at":1798054333.992255,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8334444.950479118,"spread":0.006103763987792415,"book_at":1798054332.032}
+{"m":"KRW-VANA","at":1798054339.479773,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4347690.00942085,"spread":0.004784688995215311,"book_at":1798054324.942}
