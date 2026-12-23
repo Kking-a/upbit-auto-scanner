@@ -14,3 +14,4 @@
 {"m":"KRW-SUPER","at":1797992721.043457,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30828103.28056161,"spread":0.008583690987124463,"book_at":1797992706.974}
 {"m":"KRW-SYRUP","at":1797992722.0120316,"research_only":true,"trades1":0,"cash1":0,"prior_mean":12720.454285725,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24609173.549973853,"spread":0.002234636871508253,"book_at":1797992722.175}
 {"m":"KRW-T","at":1797992722.9695973,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-VANA","at":1797993656.903932,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4810968.38980561,"spread":0.0048721071863581,"book_at":1797993656.522}
