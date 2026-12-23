@@ -29,3 +29,4 @@
 {"m":"KRW-DEEP","at":1797996767.0042229,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20466816.761447657,"spread":0.015037593984962485,"book_at":1797996763.983}
 {"m":"KRW-DKA","at":1797996767.6842434,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3235188.210383144,"spread":0.006944444444444451,"book_at":1797996767.134}
 {"m":"KRW-ESP","at":1797996775.0204542,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":45733894.58378481,"spread":0.009569377990430622,"book_at":1797996774.941}
+{"m":"KRW-ESP","at":1797997070.3929508,"research_only":true,"trades1":1,"cash1":297142.85714256,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":45671236.262972504,"spread":0.009569377990430622,"book_at":1797997062.141}
