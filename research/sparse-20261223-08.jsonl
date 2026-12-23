@@ -1,0 +1,3 @@
+{"m":"KRW-VANA","at":1798012960.734616,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5153943.994665479,"spread":0.006101281269066504,"book_at":1798012959.532}
+{"m":"KRW-VET","at":1798012961.1081445,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-VTHO","at":1798012963.065789,"research_only":true,"trades1":0,"cash1":0,"prior_mean":15878.35460149659,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10416570.838747887,"spread":0.004140786749482405,"book_at":1798012963.042}
