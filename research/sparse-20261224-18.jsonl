@@ -1,0 +1,5 @@
+{"m":"KRW-API3","at":1798135312.4646215,"research_only":true,"trades1":2,"cash1":386993.61965196,"prior_mean":50849.13571892999,"buy1":386993.61965196,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-APT","at":1798135314.2686098,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":53595198.54998414,"spread":0.004140786749482402,"book_at":1798135314.355}
+{"m":"KRW-ARDR","at":1798135315.887497,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12619031.37764185,"spread":0.004024144869215205,"book_at":1798135308.343}
+{"m":"KRW-ARX","at":1798135317.075098,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":65170246.55374375,"spread":0.003838771593090211,"book_at":1798135317.214}
+{"m":"KRW-ATH","at":1798135318.2832139,"research_only":true,"trades1":1,"cash1":5030.88,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
