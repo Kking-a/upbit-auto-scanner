@@ -1,0 +1,4 @@
+{"m":"KRW-ORCA","at":1798142490.4504848,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8380106.86577112,"spread":0.001557632398753894,"book_at":1798142489.602}
+{"m":"KRW-ORDER","at":1798142491.462037,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27396889.16324232,"spread":0.007692307692307802,"book_at":1798142484.824}
+{"m":"KRW-PENDLE","at":1798142492.1452277,"research_only":true,"trades1":1,"cash1":345.4999845,"prior_mean":71357.5,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12265960.71497447,"spread":0.0016142050040355124,"book_at":1798142490.92}
+{"m":"KRW-PLUME","at":1798142495.200674,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":79833645.49543975,"spread":0.008510638297872462,"book_at":1798142493.062}
