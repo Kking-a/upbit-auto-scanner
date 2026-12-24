@@ -29,3 +29,4 @@
 {"m":"KRW-BAT","at":1798123196.7130065,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24304069.96393833,"spread":0.004640371229698442,"book_at":1798123195.064}
 {"m":"KRW-BFC","at":1798123198.8224306,"research_only":true,"trades1":0,"cash1":0,"prior_mean":51963.428385792,"buy1":0,"partial":false,"book_attempts":1,"min_depth":21295637.154349893,"spread":0.005698005698005779,"book_at":1798123198.972}
 {"m":"KRW-BIO","at":1798123200.4527626,"research_only":true,"trades1":1,"cash1":63690.4091306,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":45392216.785498515,"spread":0.005698005698005779,"book_at":1798123193.033}
+{"m":"KRW-BORA","at":1798123568.6097739,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3241.21410696,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7038518.713393901,"spread":0.012526096033402951,"book_at":1798123565.445}
