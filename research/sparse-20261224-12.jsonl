@@ -9,3 +9,6 @@
 {"m":"KRW-GAS","at":1798114341.8014677,"research_only":true,"trades1":0,"cash1":0,"prior_mean":325111.7500002075,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-GEOD","at":1798114343.2425866,"research_only":true,"trades1":0,"cash1":0,"prior_mean":575911.5998400099,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9014554.16183271,"spread":0.007874015748031496,"book_at":1798114334.173}
 {"m":"KRW-GLM","at":1798114343.7617764,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":34309543.39598574,"spread":0.009950248756218905,"book_at":1798114337.505}
+{"m":"KRW-GEOD","at":1798114698.4994218,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9088910.555332711,"spread":0.007874015748031496,"book_at":1798114684.372}
+{"m":"KRW-GLM","at":1798114699.176544,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":34719553.37575588,"spread":0.009950248756218905,"book_at":1798114692.904}
+{"m":"KRW-GRVT","at":1798114699.9101474,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":56711999.859933764,"spread":0.005698005698005698,"book_at":1798114700.684}
