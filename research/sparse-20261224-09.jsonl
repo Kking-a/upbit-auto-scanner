@@ -2,3 +2,6 @@
 {"m":"KRW-KERNEL","at":1798102819.9078064,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-KMNO","at":1798102822.9632547,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":38609426.84324299,"spread":0.004395604395604458,"book_at":1798102821.365}
 {"m":"KRW-KNC","at":1798102823.3316822,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30423216.736808274,"spread":0.00904977375565611,"book_at":1798102815.764}
+{"m":"KRW-KERNEL","at":1798103199.425494,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-KMNO","at":1798103201.8237538,"research_only":true,"trades1":0,"cash1":0,"prior_mean":681366.066966495,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37930066.16902692,"spread":0.004395604395604458,"book_at":1798103187.865}
+{"m":"KRW-KNC","at":1798103202.0997663,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1595.4910713499999,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30416834.77252287,"spread":0.00904977375565611,"book_at":1798103199.764}
