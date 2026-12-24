@@ -34,3 +34,5 @@
 {"m":"KRW-CHIP","at":1798123925.784123,"research_only":true,"trades1":10,"cash1":25100000.0,"prior_mean":805892.1028949125,"buy1":25100000.0,"partial":false,"book_attempts":1,"min_depth":85118938.68762489,"spread":0.007968127490039813,"book_at":1798123924.634}
 {"m":"KRW-COMP","at":1798123926.630171,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1274.999998725,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17519243.3749459,"spread":0.00436046511627907,"book_at":1798123916.672}
 {"m":"KRW-COW","at":1798123927.0532932,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-EDGE","at":1798124305.035136,"research_only":true,"trades1":0,"cash1":0,"prior_mean":232508.12499998702,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5214044.537923992,"spread":0.0034542314335060122,"book_at":1798124304.882}
+{"m":"KRW-ESP","at":1798124307.796782,"research_only":true,"trades1":0,"cash1":0,"prior_mean":214000.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":69896471.98449133,"spread":0.009389671361502348,"book_at":1798124298.04}
