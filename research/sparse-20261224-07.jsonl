@@ -9,3 +9,4 @@
 {"m":"KRW-TIA","at":1798096294.4575858,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":91659443.06925929,"spread":0.003110419906687403,"book_at":1798096294.374}
 {"m":"KRW-TOKAMAK","at":1798096295.161679,"research_only":true,"trades1":2,"cash1":247546.51716486,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20999049.624270763,"spread":0.003883495145631068,"book_at":1798096293.904}
 {"m":"KRW-TRAC","at":1798096295.905523,"research_only":true,"trades1":1,"cash1":100000.00000215,"prior_mean":41501.82577997999,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16650838.56938054,"spread":0.006968641114982578,"book_at":1798096291.025}
+{"m":"KRW-VANA","at":1798096695.2459226,"research_only":true,"trades1":0,"cash1":0,"prior_mean":102604.94951562499,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11206550.70215387,"spread":0.003527336860670194,"book_at":1798096694.272}
