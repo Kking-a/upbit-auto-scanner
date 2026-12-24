@@ -34,3 +34,7 @@
 {"m":"KRW-T","at":1798155192.6548152,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TRUST","at":1798155564.0719752,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":71406371.14087133,"spread":0.0091324200913242,"book_at":1798155563.954}
 {"m":"KRW-VANA","at":1798155564.8147564,"research_only":true,"trades1":1,"cash1":50548.29791495,"prior_mean":242354.20546785003,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8226239.164128841,"spread":0.003462204270051933,"book_at":1798155564.012}
+{"m":"KRW-VANA","at":1798155928.7202995,"research_only":true,"trades1":1,"cash1":9999.99999376,"prior_mean":0.0,"buy1":9999.99999376,"partial":false,"book_attempts":1,"min_depth":8178361.70762884,"spread":0.003462204270051933,"book_at":1798155927.712}
+{"m":"KRW-VTHO","at":1798155930.1577978,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-W","at":1798155931.5880435,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3707.9485884002,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WAL","at":1798155933.4910002,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
