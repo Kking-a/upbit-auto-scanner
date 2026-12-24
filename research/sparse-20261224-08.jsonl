@@ -1,0 +1,3 @@
+{"m":"KRW-BIO","at":1798099255.7230787,"research_only":true,"trades1":0,"cash1":0,"prior_mean":5117.89999996,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BNB","at":1798099258.4339175,"research_only":true,"trades1":0,"cash1":0,"prior_mean":26102.74984625,"buy1":0,"partial":false,"book_attempts":1,"min_depth":70433175.49004,"spread":0.0024164317358034634,"book_at":1798099255.062}
+{"m":"KRW-BORA","at":1798099258.8619578,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5143651.616751596,"spread":0.008368200836820055,"book_at":1798099257.126}
