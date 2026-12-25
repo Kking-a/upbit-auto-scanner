@@ -15,3 +15,5 @@
 {"m":"KRW-BLEND","at":1798205275.8676846,"research_only":true,"trades1":0,"cash1":0,"prior_mean":500618.650985124,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-BOUNTY","at":1798205279.8862119,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17366506.78517806,"spread":0.007905138339920922,"book_at":1798205270.821}
 {"m":"KRW-CBK","at":1798205613.0742605,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-COMP","at":1798205965.8603523,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27022487.917165197,"spread":0.004373177842565598,"book_at":1798205960.732}
+{"m":"KRW-COW","at":1798205966.8513124,"research_only":true,"trades1":1,"cash1":298000.0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23758899.460726365,"spread":0.006688963210702341,"book_at":1798205964.832}
