@@ -1,0 +1,2 @@
+{"m":"KRW-BEAM","at":1798193097.6885583,"research_only":true,"trades1":0,"cash1":0,"prior_mean":18427.9887952993,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BIO","at":1798193101.0792549,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":29056510.849125523,"spread":0.011363636363636322,"book_at":1798193090.013}
