@@ -5,3 +5,4 @@
 {"m":"KRW-EDGE","at":1798171857.9730506,"research_only":true,"trades1":2,"cash1":99999.99999984002,"prior_mean":139825.0948148185,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3853017.621290549,"spread":0.005763688760806916,"book_at":1798171855.822}
 {"m":"KRW-ELSA","at":1798172192.8608568,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":86546386.26646893,"spread":0.008368200836820083,"book_at":1798172189.74}
 {"m":"KRW-ESP","at":1798172196.5437853,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1298357.3213392498,"buy1":0,"partial":false,"book_attempts":1,"min_depth":68084002.72264208,"spread":0.009302325581395349,"book_at":1798172191.301}
+{"m":"KRW-FLUID","at":1798172577.9552436,"research_only":true,"trades1":0,"cash1":0,"prior_mean":6173.081104450001,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8679568.55058169,"spread":0.003235198964736331,"book_at":1798172574.533}
