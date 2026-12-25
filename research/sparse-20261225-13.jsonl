@@ -10,3 +10,4 @@
 {"m":"KRW-AVNT","at":1798204587.0587676,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1347873.1474971126,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-AWE","at":1798204589.3958774,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1251.2499999875,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23498522.590195157,"spread":0.0017406440382941935,"book_at":1798204579.623}
 {"m":"KRW-AXL","at":1798204590.483099,"research_only":true,"trades1":1,"cash1":40110.0,"prior_mean":142995.645,"buy1":40110.0,"partial":false,"book_attempts":1,"min_depth":41585846.52902737,"spread":0.002861230329041528,"book_at":1798204587.532}
+{"m":"KRW-BEAM","at":1798204948.9177854,"research_only":true,"trades1":0,"cash1":0,"prior_mean":481899.41607553407,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
