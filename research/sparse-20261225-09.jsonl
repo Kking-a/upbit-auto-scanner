@@ -1,3 +1,5 @@
 {"m":"KRW-SOMI","at":1798189486.0857968,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1015672.4476733624,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27706741.795970358,"spread":0.00904977375565611,"book_at":1798189485.532}
 {"m":"KRW-SPK","at":1798189487.6268742,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":50303956.95057713,"spread":0.004938271604938342,"book_at":1798189480.032}
 {"m":"KRW-SPX","at":1798189488.7263951,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11743396.266734991,"spread":0.005434782608695652,"book_at":1798189481.354}
+{"m":"KRW-STRAX","at":1798189858.4155633,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11681198.391374523,"spread":0.003828972559029912,"book_at":1798189846.262}
+{"m":"KRW-SUN","at":1798189861.10642,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18584448.65605126,"spread":0.005665722379603279,"book_at":1798189846.355}
