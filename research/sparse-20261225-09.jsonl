@@ -3,3 +3,4 @@
 {"m":"KRW-SPX","at":1798189488.7263951,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11743396.266734991,"spread":0.005434782608695652,"book_at":1798189481.354}
 {"m":"KRW-STRAX","at":1798189858.4155633,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11681198.391374523,"spread":0.003828972559029912,"book_at":1798189846.262}
 {"m":"KRW-SUN","at":1798189861.10642,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18584448.65605126,"spread":0.005665722379603279,"book_at":1798189846.355}
+{"m":"KRW-TOKAMAK","at":1798190207.0066724,"research_only":true,"trades1":0,"cash1":0,"prior_mean":124999.99999938,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12693137.685268482,"spread":0.007575757575757576,"book_at":1798190204.214}
