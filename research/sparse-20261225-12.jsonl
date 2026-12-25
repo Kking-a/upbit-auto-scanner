@@ -5,3 +5,5 @@
 {"m":"KRW-RENDER","at":1798200620.995296,"research_only":true,"trades1":0,"cash1":0,"prior_mean":729506.5321991299,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19269652.73371595,"spread":0.0006918021445866483,"book_at":1798200609.13}
 {"m":"KRW-RSR","at":1798200621.6670492,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":55851417.16059574,"spread":0.007326007326007331,"book_at":1798200607.014}
 {"m":"KRW-SAFE","at":1798200622.0339015,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SIGN","at":1798200978.335184,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SKR","at":1798200979.7616503,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":29782627.314471524,"spread":0.016393442622950907,"book_at":1798200977.554}
