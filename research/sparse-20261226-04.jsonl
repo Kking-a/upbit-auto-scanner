@@ -28,3 +28,4 @@
 {"m":"KRW-BSV","at":1798260825.522485,"research_only":true,"trades1":0,"cash1":0,"prior_mean":274869.426169225,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-CARDS","at":1798260827.3006992,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2646120.4003242203,"spread":0.00980392156862745,"book_at":1798260825.263}
 {"m":"KRW-CBK","at":1798260828.810983,"research_only":true,"trades1":0,"cash1":0,"prior_mean":580929.5135488176,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-CBK","at":1798261125.4550745,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
