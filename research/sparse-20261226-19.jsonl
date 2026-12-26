@@ -74,3 +74,11 @@
 {"m":"KRW-SOMI","at":1798314377.31933,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26727787.98369018,"spread":0.009009009009009009,"book_at":1798314370.182}
 {"m":"KRW-SONIC","at":1798314377.820662,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19704112.162083816,"spread":0.008264462809917324,"book_at":1798314374.444}
 {"m":"KRW-SOON","at":1798314378.3173096,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":58720181.443505034,"spread":0.00408997955010225,"book_at":1798314373.82}
+{"m":"KRW-SOMI","at":1798314721.6630569,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":24176584.057936963,"spread":0.004514672686230248,"book_at":1798314722.182}
+{"m":"KRW-SONIC","at":1798314723.4686391,"research_only":true,"trades1":0,"cash1":0,"prior_mean":5275.2032785705,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SOON","at":1798314725.569732,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":58430181.443505056,"spread":0.00408997955010225,"book_at":1798314711.97}
+{"m":"KRW-SPK","at":1798314726.1397874,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SPX","at":1798314728.209899,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-STABLE","at":1798314730.0109005,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-STRAX","at":1798314731.8316524,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-STX","at":1798314738.5223167,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
