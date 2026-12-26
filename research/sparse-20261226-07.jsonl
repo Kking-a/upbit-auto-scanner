@@ -8,3 +8,4 @@
 {"m":"KRW-TOKAMAK","at":1798269024.2517128,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13520629.46069571,"spread":0.007633587786259542,"book_at":1798269016.964}
 {"m":"KRW-TREE","at":1798269025.4098125,"research_only":true,"trades1":1,"cash1":318264.73966769595,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":31797650.043138716,"spread":0.003179650238473813,"book_at":1798269021.805}
 {"m":"KRW-TRUST","at":1798269026.5830343,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1657354.1594121382,"buy1":0,"partial":false,"book_attempts":1,"min_depth":56372780.235207826,"spread":0.008968609865470852,"book_at":1798269020.984}
+{"m":"KRW-TRUST","at":1798269315.7105093,"research_only":true,"trades1":0,"cash1":0,"prior_mean":12946.485,"buy1":0,"partial":false,"book_attempts":1,"min_depth":92041000.6593896,"spread":0.00904977375565611,"book_at":1798269310.284}
