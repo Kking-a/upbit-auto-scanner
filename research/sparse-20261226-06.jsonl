@@ -1,0 +1,6 @@
+{"m":"KRW-MASK","at":1798264876.268218,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16341507.8238112,"spread":0.006666666666666667,"book_at":1798264863.805}
+{"m":"KRW-MBL","at":1798264876.6669312,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5287002.330041149,"spread":0.005625879043600568,"book_at":1798264876.66}
+{"m":"KRW-MED","at":1798264877.471196,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12799791.851696458,"spread":0.0060790273556231055,"book_at":1798264877.382}
+{"m":"KRW-MEGA","at":1798264877.9513202,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":65041783.08395849,"spread":0.0019980019980020266,"book_at":1798264868.36}
+{"m":"KRW-META","at":1798264879.16749,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MEW","at":1798264884.6839836,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
