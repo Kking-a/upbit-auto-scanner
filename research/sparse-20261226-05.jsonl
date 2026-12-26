@@ -5,3 +5,5 @@
 {"m":"KRW-DKA","at":1798261749.5391817,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5657790.433798488,"spread":0.006849315068493157,"book_at":1798261745.744}
 {"m":"KRW-DOT","at":1798261755.794071,"research_only":true,"trades1":2,"cash1":36249.084,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13018962.261803292,"spread":0.0013559322033898306,"book_at":1798261756.105}
 {"m":"KRW-DRV","at":1798261756.486439,"research_only":true,"trades1":0,"cash1":0,"prior_mean":23999.999998240004,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16152783.95742671,"spread":0.0022701475595913734,"book_at":1798261755.285}
+{"m":"KRW-DRV","at":1798262305.5388014,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3251.2499990775,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12550469.463051971,"spread":0.0022701475595913734,"book_at":1798262303.685}
+{"m":"KRW-ELSA","at":1798262307.4178412,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
