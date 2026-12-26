@@ -41,3 +41,7 @@
 {"m":"KRW-MOC","at":1798299815.3959153,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-MOODENG","at":1798299817.6845884,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-MORPHO","at":1798299819.3560278,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14042884.72958785,"spread":0.002827521206409048,"book_at":1798299810.78}
+{"m":"KRW-MOODENG","at":1798300131.2914932,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25570427.7296607,"spread":0.0060606060606061465,"book_at":1798300130.535}
+{"m":"KRW-MORPHO","at":1798300131.6907952,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12624457.071424719,"spread":0.002826189354686764,"book_at":1798300118.74}
+{"m":"KRW-MPLX","at":1798300132.4903688,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5604995.346740645,"spread":0.0018467220683287425,"book_at":1798300128.16}
+{"m":"KRW-MVL","at":1798300133.316754,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1535918.5503592023,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
