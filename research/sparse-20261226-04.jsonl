@@ -24,3 +24,7 @@
 {"m":"KRW-BLEND","at":1798260511.5912628,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":21916740.822086617,"spread":0.002026342451874396,"book_at":1798260507.004}
 {"m":"KRW-BNB","at":1798260512.8874176,"research_only":true,"trades1":2,"cash1":80660.0,"prior_mean":23480.5,"buy1":0,"partial":false,"book_attempts":1,"min_depth":45825509.76189,"spread":0.0024125452352231603,"book_at":1798260508.982}
 {"m":"KRW-BORA","at":1798260513.3205209,"research_only":true,"trades1":6,"cash1":1319796.8159554359,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10248327.71690792,"spread":0.012578616352201286,"book_at":1798260513.505}
+{"m":"KRW-BREV","at":1798260823.727379,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-BSV","at":1798260825.522485,"research_only":true,"trades1":0,"cash1":0,"prior_mean":274869.426169225,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-CARDS","at":1798260827.3006992,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2646120.4003242203,"spread":0.00980392156862745,"book_at":1798260825.263}
+{"m":"KRW-CBK","at":1798260828.810983,"research_only":true,"trades1":0,"cash1":0,"prior_mean":580929.5135488176,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
