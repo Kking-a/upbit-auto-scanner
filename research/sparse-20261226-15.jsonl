@@ -1,0 +1,3 @@
+{"m":"KRW-HIVE","at":1798297501.8770425,"research_only":true,"trades1":4,"cash1":5069111.88931276,"prior_mean":0.0,"buy1":5069111.88931276,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HOLO","at":1798297504.0553758,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19874547.304628327,"spread":0.004424778761061852,"book_at":1798297500.173}
+{"m":"KRW-ICP","at":1798297508.0774589,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16862094.711570412,"spread":0.0026130128037627383,"book_at":1798297497.875}
