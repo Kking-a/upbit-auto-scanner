@@ -23,3 +23,7 @@
 {"m":"KRW-FLUID","at":1798274339.8523543,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3381.0012500000003,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3807210.2060741493,"spread":0.002616088947024199,"book_at":1798274335.593}
 {"m":"KRW-GAME2","at":1798274340.6400878,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4037140.6729115043,"spread":0.01980198019801982,"book_at":1798274338.865}
 {"m":"KRW-GEOD","at":1798274345.7144413,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GEOD","at":1798274676.053792,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1388.75,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GRT","at":1798274678.215544,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-GRVT","at":1798274679.8688288,"research_only":true,"trades1":0,"cash1":0,"prior_mean":34228.5837498,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-HAEDAL","at":1798274681.8344007,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
