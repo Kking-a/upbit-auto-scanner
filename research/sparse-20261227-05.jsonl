@@ -1,0 +1,5 @@
+{"m":"KRW-QTUM","at":1798347774.1373217,"research_only":true,"trades1":0,"cash1":0,"prior_mean":123927.3,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17014094.42986115,"spread":0.002680965147453083,"book_at":1798347764.204}
+{"m":"KRW-QUID","at":1798347774.525985,"research_only":true,"trades1":11,"cash1":1390763.283586488,"prior_mean":144995.25935522746,"buy1":538229.503507752,"partial":false,"book_attempts":1,"min_depth":7730448.765145063,"spread":0.0019821605550049835,"book_at":1798347771.832}
+{"m":"KRW-RAY","at":1798347774.9429364,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22546785.02262317,"spread":0.0027909572983533353,"book_at":1798347773.532}
+{"m":"KRW-RED","at":1798347775.7493448,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28599183.938935153,"spread":0.0091324200913242,"book_at":1798347764.633}
+{"m":"KRW-RENDER","at":1798347776.150472,"research_only":true,"trades1":0,"cash1":0,"prior_mean":19252.0940546,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
