@@ -1,0 +1,6 @@
+{"m":"KRW-IQ","at":1798365661.1855345,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-JPYC","at":1798365664.1240876,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-JST","at":1798365666.1964722,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":44136322.8847219,"spread":0.008733624454148471,"book_at":1798365651.985}
+{"m":"KRW-JTO","at":1798365667.0311842,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":57353351.76742332,"spread":0.0044742729306487695,"book_at":1798365654.143}
+{"m":"KRW-JUP","at":1798365667.8791056,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":108650247.19364053,"spread":0.00375234521575985,"book_at":1798365663.505}
+{"m":"KRW-KAITO","at":1798365669.312496,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":63469204.43471017,"spread":0.006734006734006734,"book_at":1798365662.925}
