@@ -38,3 +38,5 @@
 {"m":"KRW-MORPHO","at":1798346111.940715,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11179216.813955199,"spread":0.0019002375296912114,"book_at":1798346112.25}
 {"m":"KRW-MPLX","at":1798346112.962477,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11422397.463016182,"spread":0.0018467220683287425,"book_at":1798346106.42}
 {"m":"KRW-MTL","at":1798346113.973688,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25108725.32409114,"spread":0.008264462809917356,"book_at":1798346108.372}
+{"m":"KRW-MVL","at":1798346452.557892,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2719157.213438198,"spread":0.004102564102564106,"book_at":1798346451.06}
+{"m":"KRW-NEO","at":1798346455.3908837,"research_only":true,"trades1":0,"cash1":0,"prior_mean":260730.67266304,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
