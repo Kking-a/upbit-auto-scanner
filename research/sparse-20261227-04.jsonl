@@ -49,3 +49,5 @@
 {"m":"KRW-ORBS","at":1798347115.1216822,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3788081.703448354,"spread":0.006715916722632615,"book_at":1798347113.872}
 {"m":"KRW-PLUME","at":1798347117.9609087,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":61657851.182693295,"spread":0.008583690987124434,"book_at":1798347112.732}
 {"m":"KRW-POLYX","at":1798347120.3706243,"research_only":true,"trades1":0,"cash1":0,"prior_mean":17758.780076624247,"buy1":0,"partial":false,"book_attempts":1,"min_depth":11032181.097372126,"spread":0.006451612903225898,"book_at":1798347116.514}
+{"m":"KRW-PROVE","at":1798347466.8482406,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-PUFFER","at":1798347468.5062284,"research_only":true,"trades1":1,"cash1":9999.999999971998,"prior_mean":0.0,"buy1":9999.999999971998,"partial":false,"book_attempts":1,"min_depth":24882027.741192654,"spread":0.004914004914004809,"book_at":1798347458.534}
