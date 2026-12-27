@@ -70,3 +70,4 @@
 {"m":"KRW-TREE","at":1798404128.9977908,"research_only":true,"trades1":0,"cash1":0,"prior_mean":837007.6259548357,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19282320.72737219,"spread":0.003273322422258639,"book_at":1798404126.705}
 {"m":"KRW-TRUST","at":1798404129.401115,"research_only":true,"trades1":0,"cash1":0,"prior_mean":38510.508224205005,"buy1":0,"partial":false,"book_attempts":1,"min_depth":120759298.12163424,"spread":0.00881057268722467,"book_at":1798404122.914}
 {"m":"KRW-TRUST","at":1798404451.8162482,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":120728867.63901997,"spread":0.00881057268722467,"book_at":1798404450.714}
+{"m":"KRW-VET","at":1798404783.519567,"research_only":true,"trades1":0,"cash1":0,"prior_mean":400370.4616441494,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37165523.460460916,"spread":0.0034782608695651434,"book_at":1798404779.354}
