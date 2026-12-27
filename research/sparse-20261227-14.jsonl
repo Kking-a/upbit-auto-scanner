@@ -8,3 +8,4 @@
 {"m":"KRW-TOKAMAK","at":1798381060.286968,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-TRAC","at":1798381063.0878172,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-VET","at":1798381418.856501,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30076242.78588973,"spread":0.001728608470181467,"book_at":1798381411.554}
+{"m":"KRW-VET","at":1798381751.5301702,"research_only":true,"trades1":0,"cash1":0,"prior_mean":144500.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
