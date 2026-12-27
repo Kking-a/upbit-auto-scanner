@@ -27,3 +27,5 @@
 {"m":"KRW-CRV","at":1798375219.0682182,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":50337363.420775205,"spread":0.005390835579514825,"book_at":1798375206.482}
 {"m":"KRW-DEEP","at":1798375220.989543,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":58490470.922917396,"spread":0.007272727272727376,"book_at":1798375216.843}
 {"m":"KRW-DKA","at":1798375221.5180752,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4935883.088117004,"spread":0.0033613445378150543,"book_at":1798375219.614}
+{"m":"KRW-ESP","at":1798375556.7575629,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":64698266.7557656,"spread":0.00966183574879227,"book_at":1798375544.731}
+{"m":"KRW-ETHFI","at":1798375558.4478343,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30092544.602897428,"spread":0.004282655246252677,"book_at":1798375550.145}
