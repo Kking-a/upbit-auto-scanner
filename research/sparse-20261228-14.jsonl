@@ -17,3 +17,4 @@
 {"m":"KRW-COMP","at":1798468649.0077162,"research_only":true,"trades1":0,"cash1":0,"prior_mean":11761.71183205,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26021826.9442319,"spread":0.004597701149425287,"book_at":1798468649.222}
 {"m":"KRW-COW","at":1798468649.7289162,"research_only":true,"trades1":0,"cash1":0,"prior_mean":208964.20879407998,"buy1":0,"partial":false,"book_attempts":1,"min_depth":40018327.54816231,"spread":0.006557377049180328,"book_at":1798468649.322}
 {"m":"KRW-CRV","at":1798468651.2397125,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2796597.3435118203,"buy1":0,"partial":false,"book_attempts":1,"min_depth":43281918.15428741,"spread":0.005763688760806916,"book_at":1798468651.472}
+{"m":"KRW-CYBER","at":1798469028.2748897,"research_only":true,"trades1":0,"cash1":0,"prior_mean":169669.757041065,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26408969.724576622,"spread":0.004962779156327543,"book_at":1798469019.074}
