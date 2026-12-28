@@ -5,3 +5,4 @@
 {"m":"KRW-AERO","at":1798445260.5040417,"research_only":true,"trades1":0,"cash1":0,"prior_mean":253916.57142801,"buy1":0,"partial":false,"book_attempts":1,"min_depth":43006403.42028634,"spread":0.005719733079122974,"book_at":1798445253.943}
 {"m":"KRW-AGLD","at":1798445260.9894304,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":33296704.978923067,"spread":0.007434944237918215,"book_at":1798445259.605}
 {"m":"KRW-ANKR","at":1798445263.793692,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15941285.103064127,"spread":0.0030165912518853055,"book_at":1798445259.243}
+{"m":"KRW-ARKM","at":1798445645.9586134,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
