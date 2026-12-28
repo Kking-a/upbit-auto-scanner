@@ -3,3 +3,5 @@
 {"m":"KRW-OPEN","at":1798473782.403781,"research_only":true,"trades1":7,"cash1":1496957.92,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15437854.114367794,"spread":0.0020120724346076742,"book_at":1798473782.765}
 {"m":"KRW-OPG","at":1798473783.3679094,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37144438.40694767,"spread":0.005509641873278237,"book_at":1798473783.494}
 {"m":"KRW-ORCA","at":1798473784.6983879,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6041307.166054079,"spread":0.00291970802919708,"book_at":1798473783.422}
+{"m":"KRW-ORCA","at":1798474102.8736398,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5708636.1188207995,"spread":0.003653635367190354,"book_at":1798474102.122}
+{"m":"KRW-PLUME","at":1798474106.3051434,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":62323020.77966126,"spread":0.018018018018017955,"book_at":1798474097.692}
