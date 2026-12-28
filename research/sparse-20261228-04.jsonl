@@ -25,3 +25,4 @@
 {"m":"KRW-SUN","at":1798433101.6628659,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28608908.989333346,"spread":0.011363636363636322,"book_at":1798433090.025}
 {"m":"KRW-TOSHI","at":1798433443.40138,"research_only":true,"trades1":1,"cash1":491959.5454051121,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13564392.930801373,"spread":0.003458213256484249,"book_at":1798433436.225}
 {"m":"KRW-TRUST","at":1798433445.9235342,"research_only":true,"trades1":1,"cash1":47776.88,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":68803074.06485206,"spread":0.0091324200913242,"book_at":1798433437.104}
+{"m":"KRW-TRUST","at":1798433765.6276042,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":68781872.00369398,"spread":0.0091324200913242,"book_at":1798433761.804}
