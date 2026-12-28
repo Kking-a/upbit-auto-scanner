@@ -1,1 +1,3 @@
 {"m":"KRW-CRV","at":1798427117.9672053,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":56895743.632184066,"spread":0.0056657223796034,"book_at":1798427112.312}
+{"m":"KRW-ESP","at":1798427741.5844066,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ETHFI","at":1798427744.4524598,"research_only":true,"trades1":0,"cash1":0,"prior_mean":100834.665382445,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
