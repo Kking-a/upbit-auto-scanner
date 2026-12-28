@@ -11,3 +11,4 @@
 {"m":"KRW-ONT","at":1798442501.0818043,"research_only":true,"trades1":4,"cash1":2699127.34252524,"prior_mean":360950.074999933,"buy1":2483861.74252524,"partial":false,"book_attempts":1,"min_depth":10603038.68439776,"spread":0.005050505050505122,"book_at":1798442497.802}
 {"m":"KRW-OP","at":1798442501.621021,"research_only":true,"trades1":1,"cash1":30210.419631378,"prior_mean":887156.6125403614,"buy1":0,"partial":false,"book_attempts":1,"min_depth":33423454.14275859,"spread":0.002499999999999858,"book_at":1798442501.202}
 {"m":"KRW-OPG","at":1798442502.8719327,"research_only":true,"trades1":0,"cash1":0,"prior_mean":47274.2,"buy1":0,"partial":false,"book_attempts":1,"min_depth":48110441.42058639,"spread":0.005420054200542005,"book_at":1798442501.354}
+{"m":"KRW-PUNDIX","at":1798442837.9648578,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
