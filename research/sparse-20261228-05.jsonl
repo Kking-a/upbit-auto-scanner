@@ -1,1 +1,5 @@
 {"m":"KRW-VIRTUAL","at":1798434412.1149693,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":65278684.85040106,"spread":0.004728132387706856,"book_at":1798434411.722}
+{"m":"KRW-WAXP","at":1798434747.6226902,"research_only":true,"trades1":2,"cash1":152726.9982672548,"prior_mean":0.0,"buy1":113426.99826725479,"partial":false,"book_attempts":1,"min_depth":9287966.122642929,"spread":0.007604562737642535,"book_at":1798434745.902}
+{"m":"KRW-WCT","at":1798434748.3085017,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WIF","at":1798434750.959847,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":17969625.45518526,"spread":0.006779661016949152,"book_at":1798434747.593}
+{"m":"KRW-XAUT","at":1798434752.6895206,"research_only":true,"trades1":0,"cash1":0,"prior_mean":49896.82035,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22360759.926769998,"spread":0.0020665426741062203,"book_at":1798434743.025}
