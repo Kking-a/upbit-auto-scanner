@@ -1,0 +1,3 @@
+{"m":"KRW-SUN","at":1798535137.7508116,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20189844.994553648,"spread":0.005698005698005779,"book_at":1798535132.305}
+{"m":"KRW-SUPER","at":1798535138.1514072,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-TAIKO","at":1798535140.481127,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13787236.352733642,"spread":0.005286343612334751,"book_at":1798535134.582}
