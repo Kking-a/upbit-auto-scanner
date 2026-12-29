@@ -1,0 +1,6 @@
+{"m":"KRW-META","at":1798531364.9969776,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2428.130085146,"buy1":0,"partial":false,"book_attempts":1,"min_depth":1703592.8821135417,"spread":0.0042583392476933084,"book_at":1798531355.781}
+{"m":"KRW-MEW","at":1798531366.6673653,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MINA","at":1798531368.6542342,"research_only":true,"trades1":0,"cash1":0,"prior_mean":24324.9999999395,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MIRA","at":1798531370.657374,"research_only":true,"trades1":1,"cash1":10029.850746048001,"prior_mean":179610.25,"buy1":10029.850746048001,"partial":false,"book_attempts":1,"min_depth":58036720.95175644,"spread":0.002980625931445646,"book_at":1798531368.614}
+{"m":"KRW-MLK","at":1798531371.6802711,"research_only":true,"trades1":1,"cash1":7873.699503267,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5757790.988316609,"spread":0.0056818181818180605,"book_at":1798531369.414}
+{"m":"KRW-MOC","at":1798531372.4434743,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
