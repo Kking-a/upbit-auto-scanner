@@ -29,3 +29,4 @@
 {"m":"KRW-EDGE","at":1798515335.554239,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6111968.458540732,"spread":0.005777007510109763,"book_at":1798515335.162}
 {"m":"KRW-EDGE","at":1798515666.616459,"research_only":true,"trades1":0,"cash1":0,"prior_mean":100000.0000000595,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6111968.458540732,"spread":0.005777007510109763,"book_at":1798515661.863}
 {"m":"KRW-ESP","at":1798515670.253138,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":35161860.28144738,"spread":0.0030472320975113987,"book_at":1798515668.361}
+{"m":"KRW-ETHFI","at":1798516054.054531,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":39867954.502526395,"spread":0.004357298474945534,"book_at":1798516043.504}
