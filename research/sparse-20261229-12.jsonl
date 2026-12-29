@@ -11,3 +11,5 @@
 {"m":"KRW-NXPC","at":1798546018.743391,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":29182843.95480867,"spread":0.0076045627376425855,"book_at":1798546006.022}
 {"m":"KRW-ON","at":1798546019.8372378,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":8261627.308149789,"spread":0.005497526113249038,"book_at":1798546014.363}
 {"m":"KRW-ONT","at":1798546021.8000722,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16584566.027593086,"spread":0.0024420024420024767,"book_at":1798546020.122}
+{"m":"KRW-PENDLE","at":1798546381.559388,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25476075.897287842,"spread":0.002982848620432513,"book_at":1798546378.18}
+{"m":"KRW-PLUME","at":1798546382.6240923,"research_only":true,"trades1":0,"cash1":0,"prior_mean":338443.74960627203,"buy1":0,"partial":false,"book_attempts":1,"min_depth":105533651.5792876,"spread":0.009216589861751117,"book_at":1798546382.172}
