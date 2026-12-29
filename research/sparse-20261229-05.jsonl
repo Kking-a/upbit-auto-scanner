@@ -13,3 +13,6 @@
 {"m":"KRW-SONIC","at":1798521946.7690766,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2595.2023987575,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27902373.6331476,"spread":0.004357298474945596,"book_at":1798521946.964}
 {"m":"KRW-SPX","at":1798521948.1919303,"research_only":true,"trades1":0,"cash1":0,"prior_mean":128090.659340065,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22478761.462974202,"spread":0.0053475935828877,"book_at":1798521948.004}
 {"m":"KRW-STEEM","at":1798521949.2008007,"research_only":true,"trades1":0,"cash1":0,"prior_mean":8280.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5983364.43019666,"spread":0.003616636528028856,"book_at":1798521948.664}
+{"m":"KRW-TAIKO","at":1798522300.273918,"research_only":true,"trades1":1,"cash1":100000.000000101,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15826197.921841156,"spread":0.0035087719298246113,"book_at":1798522297.353}
+{"m":"KRW-TIA","at":1798522301.7281356,"research_only":true,"trades1":0,"cash1":0,"prior_mean":3679.92,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-TOKAMAK","at":1798522303.1580925,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
