@@ -22,3 +22,5 @@
 {"m":"KRW-WCT","at":1798511643.7117784,"research_only":true,"trades1":4,"cash1":2949894.96830418,"prior_mean":0.0,"buy1":2949894.96830418,"partial":false,"book_attempts":1,"min_depth":20272162.211303875,"spread":0.0068728522336769515,"book_at":1798511643.432}
 {"m":"KRW-WIF","at":1798511645.1990716,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13995869.313505098,"spread":0.006825938566552901,"book_at":1798511641.052}
 {"m":"KRW-XAUT","at":1798511647.2133317,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20335761.43544,"spread":0.002069108214359611,"book_at":1798511645.105}
+{"m":"KRW-WIF","at":1798512093.9822335,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14708792.570464337,"spread":0.006825938566552901,"book_at":1798512082.853}
+{"m":"KRW-XAUT","at":1798512095.3578942,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19911916.88591,"spread":0.0018627755355479665,"book_at":1798512089.005}
