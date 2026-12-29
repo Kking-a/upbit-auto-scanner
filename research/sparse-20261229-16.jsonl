@@ -27,3 +27,4 @@
 {"m":"KRW-TAIKO","at":1798561921.4527247,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22357128.29580911,"spread":0.003623188405797024,"book_at":1798561920.732}
 {"m":"KRW-TFUEL","at":1798561925.9265842,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6712647.4445912605,"spread":0.006497725795971387,"book_at":1798561923.122}
 {"m":"KRW-TIA","at":1798561926.6297584,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":59944121.66465285,"spread":0.003129890453834116,"book_at":1798561925.504}
+{"m":"KRW-TREE","at":1798562266.6489184,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2482.3943661525,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27550897.804350797,"spread":0.007117437722419903,"book_at":1798562259.375}
