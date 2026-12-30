@@ -18,3 +18,4 @@
 {"m":"KRW-DOOD","at":1798654509.844688,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-DOT","at":1798654514.819854,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1416307.72126045,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16983876.923483077,"spread":0.0028328611898017,"book_at":1798654509.894}
 {"m":"KRW-DRV","at":1798654515.2227004,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9922060.84941425,"spread":0.0024479804161566705,"book_at":1798654514.344}
+{"m":"KRW-DRV","at":1798654889.244124,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1375.2499999375,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13449328.90537254,"spread":0.0024479804161566705,"book_at":1798654886.644}
