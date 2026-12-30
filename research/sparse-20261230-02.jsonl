@@ -28,3 +28,5 @@
 {"m":"KRW-SUN","at":1798598325.3054564,"research_only":true,"trades1":0,"cash1":0,"prior_mean":80841.961259972,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-SUPER","at":1798598326.6269484,"research_only":true,"trades1":0,"cash1":0,"prior_mean":936642.2857707276,"buy1":0,"partial":false,"book_attempts":1,"min_depth":28190789.93699679,"spread":0.01639344262295082,"book_at":1798598326.004}
 {"m":"KRW-SYRUP","at":1798598327.019357,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15121436.414060157,"spread":0.002298850574712513,"book_at":1798598325.615}
+{"m":"KRW-TIA","at":1798598681.7607248,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":70166742.44287944,"spread":0.006289308176100629,"book_at":1798598679.115}
+{"m":"KRW-TOKAMAK","at":1798598682.1861708,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7145718.3932223795,"spread":0.011787819253438114,"book_at":1798598682.204}
