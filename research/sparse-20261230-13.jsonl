@@ -14,3 +14,6 @@
 {"m":"KRW-W","at":1798636990.3952127,"research_only":true,"trades1":1,"cash1":5000.9999999328,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25075194.62073167,"spread":0.0024242424242423726,"book_at":1798636984.764}
 {"m":"KRW-WAL","at":1798636991.1863282,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24590079.840970658,"spread":0.004040404040404098,"book_at":1798636982.3}
 {"m":"KRW-WAXP","at":1798636991.7520807,"research_only":true,"trades1":0,"cash1":0,"prior_mean":22266.139533231373,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WAL","at":1798637392.4571357,"research_only":true,"trades1":0,"cash1":0,"prior_mean":502200.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27622874.386397395,"spread":0.00806451612903223,"book_at":1798637391.51}
+{"m":"KRW-WAXP","at":1798637392.8285105,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-WIF","at":1798637396.1553533,"research_only":true,"trades1":3,"cash1":6131052.0,"prior_mean":20518.439999999944,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15647556.828514252,"spread":0.006153846153846154,"book_at":1798637384.232}
