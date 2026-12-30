@@ -30,3 +30,4 @@
 {"m":"KRW-SYRUP","at":1798598327.019357,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15121436.414060157,"spread":0.002298850574712513,"book_at":1798598325.615}
 {"m":"KRW-TIA","at":1798598681.7607248,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":70166742.44287944,"spread":0.006289308176100629,"book_at":1798598679.115}
 {"m":"KRW-TOKAMAK","at":1798598682.1861708,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7145718.3932223795,"spread":0.011787819253438114,"book_at":1798598682.204}
+{"m":"KRW-VANA","at":1798599421.66507,"research_only":true,"trades1":3,"cash1":277404.278804,"prior_mean":331997.20072692004,"buy1":277404.278804,"partial":false,"book_attempts":1,"min_depth":5763213.89965176,"spread":0.001260239445494644,"book_at":1798599415.402}
