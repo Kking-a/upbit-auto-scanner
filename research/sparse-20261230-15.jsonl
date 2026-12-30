@@ -21,3 +21,6 @@
 {"m":"KRW-IOTA","at":1798644405.1192715,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":39534186.01804825,"spread":0.0032310177705977845,"book_at":1798644406.835}
 {"m":"KRW-IQ","at":1798644408.7041674,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5238253.162219329,"spread":0.004246284501061575,"book_at":1798644396.764}
 {"m":"KRW-JPYC","at":1798644410.887132,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-KAITO","at":1798644755.118965,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1249.9999996325,"buy1":0,"partial":false,"book_attempts":1,"min_depth":69082786.82931879,"spread":0.006734006734006734,"book_at":1798644753.835}
+{"m":"KRW-KERNEL","at":1798644756.2736309,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2491.379310295,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6065282.480926825,"spread":0.005203816131829959,"book_at":1798644755.792}
+{"m":"KRW-KNC","at":1798644757.4261491,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
