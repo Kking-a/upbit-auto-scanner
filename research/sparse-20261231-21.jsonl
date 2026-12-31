@@ -27,3 +27,5 @@
 {"m":"KRW-GRVT","at":1798752495.950125,"research_only":true,"trades1":0,"cash1":0,"prior_mean":25438.596490904998,"buy1":0,"partial":false,"book_attempts":1,"min_depth":50349216.73807305,"spread":0.0057306590257879654,"book_at":1798752488.824}
 {"m":"KRW-GTC","at":1798752496.6892698,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":39311569.51794705,"spread":0.008032128514056224,"book_at":1798752487.242}
 {"m":"KRW-HAEDAL","at":1798752497.7713864,"research_only":true,"trades1":0,"cash1":0,"prior_mean":7462.8,"buy1":0,"partial":false,"book_attempts":1,"min_depth":57975534.93697503,"spread":0.009259259259259226,"book_at":1798752484.125}
+{"m":"KRW-HP","at":1798752866.3015294,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3524802.873245746,"spread":0.002797202797202862,"book_at":1798752860.42}
+{"m":"KRW-ICP","at":1798752868.3602734,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":15902607.046511231,"spread":0.00315955766192733,"book_at":1798752868.324}
