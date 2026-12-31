@@ -13,3 +13,4 @@
 {"m":"KRW-MED","at":1798730759.9822013,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13244727.251892604,"spread":0.018461538461538342,"book_at":1798730752.513}
 {"m":"KRW-MEGA","at":1798730760.6606898,"research_only":true,"trades1":2,"cash1":820873.5632179601,"prior_mean":0.0,"buy1":820873.5632179601,"partial":false,"book_attempts":1,"min_depth":51182350.42423297,"spread":0.0019821605550049835,"book_at":1798730756.11}
 {"m":"KRW-MET2","at":1798730761.0392878,"research_only":true,"trades1":0,"cash1":0,"prior_mean":736269.417499605,"buy1":0,"partial":false,"book_attempts":1,"min_depth":43080176.18740047,"spread":0.004123711340206186,"book_at":1798730757.512}
+{"m":"KRW-MOC","at":1798731142.7130294,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5453751.407523138,"spread":0.004962779156327438,"book_at":1798731140.432}
