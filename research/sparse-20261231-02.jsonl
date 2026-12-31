@@ -16,3 +16,5 @@
 {"m":"KRW-ORBS","at":1798684420.048909,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4629114.694334117,"spread":0.0013670539986330385,"book_at":1798684420.432}
 {"m":"KRW-PLUME","at":1798684424.5626545,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":73135882.67813878,"spread":0.008733624454148442,"book_at":1798684424.422}
 {"m":"KRW-PROM","at":1798684810.7943237,"research_only":true,"trades1":0,"cash1":0,"prior_mean":121044.7154195625,"buy1":0,"partial":false,"book_attempts":1,"min_depth":45212058.901473,"spread":0.003587443946188341,"book_at":1798684807.372}
+{"m":"KRW-QKC","at":1798685186.046371,"research_only":true,"trades1":1,"cash1":126162.82780267678,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4490461.866832454,"spread":0.004415011037527696,"book_at":1798685179.103}
+{"m":"KRW-QTUM","at":1798685186.4525108,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":18657440.394262243,"spread":0.0038885288399222295,"book_at":1798685180.794}
