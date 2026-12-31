@@ -14,3 +14,4 @@
 {"m":"KRW-MED","at":1798705854.7037234,"research_only":true,"trades1":1,"cash1":99999.99999999389,"prior_mean":596140.7048275662,"buy1":99999.99999999389,"partial":false,"book_attempts":1,"min_depth":12016606.429858215,"spread":0.018575851393188732,"book_at":1798705851.073}
 {"m":"KRW-META","at":1798705857.8774078,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":2813924.982387468,"spread":0.00269905533063422,"book_at":1798705857.87}
 {"m":"KRW-MEW","at":1798705858.592764,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-NXPC","at":1798706259.4472961,"research_only":true,"trades1":0,"cash1":0,"prior_mean":211950.60390875,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19234101.593056887,"spread":0.007168458781362007,"book_at":1798706258.492}
