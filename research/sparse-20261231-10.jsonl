@@ -11,3 +11,4 @@
 {"m":"KRW-AXL","at":1798713134.343843,"research_only":true,"trades1":1,"cash1":124018.30631464202,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":5270938.745406056,"spread":0.005830903790087339,"book_at":1798713133.812}
 {"m":"KRW-BEAM","at":1798713509.0972831,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":36208123.20750573,"spread":0.00224466891133553,"book_at":1798713506.3}
 {"m":"KRW-BMT","at":1798713865.0891905,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":31796395.091270622,"spread":0.005012531328320874,"book_at":1798713859.02}
+{"m":"KRW-CARDS","at":1798714257.8111675,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"min_depth":7016720.40024603,"spread":0.004842615012106538,"book_at":1798714258.923}
