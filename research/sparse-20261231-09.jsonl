@@ -12,3 +12,4 @@
 {"m":"KRW-RAY","at":1798708955.1441975,"research_only":true,"trades1":0,"cash1":0,"prior_mean":2749.999998045,"buy1":0,"partial":false,"book_attempts":1,"min_depth":16842604.94828468,"spread":0.0033482142857142855,"book_at":1798708954.452}
 {"m":"KRW-RENDER","at":1798708955.9072804,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14421955.938214041,"spread":0.0014534883720930232,"book_at":1798708953.12}
 {"m":"KRW-RSR","at":1798709360.541059,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-SONIC","at":1798709743.041784,"research_only":true,"trades1":0,"cash1":0,"prior_mean":95347.25894385,"buy1":0,"partial":false,"book_attempts":1,"min_depth":21128300.99710333,"spread":0.004434589800443521,"book_at":1798709740.754}
