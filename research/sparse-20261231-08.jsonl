@@ -19,3 +19,6 @@
 {"m":"KRW-ONT","at":1798706668.9664905,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10571373.345514817,"spread":0.004662004662004729,"book_at":1798706666.392}
 {"m":"KRW-OP","at":1798706669.278046,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":39069179.80283034,"spread":0.0022779043280182552,"book_at":1798706664.992}
 {"m":"KRW-OPG","at":1798706670.1761372,"research_only":true,"trades1":0,"cash1":0,"prior_mean":154847.688598225,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-NXPC","at":1798707069.7315161,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1246.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":20181117.593056887,"spread":0.007168458781362007,"book_at":1798707064.592}
+{"m":"KRW-ONT","at":1798707072.093181,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":9523134.363439985,"spread":0.007001166861143457,"book_at":1798707069.592}
+{"m":"KRW-OP","at":1798707072.6600175,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":35602471.91774531,"spread":0.0022779043280182552,"book_at":1798707069.292}
