@@ -33,3 +33,4 @@
 {"m":"KRW-CT","at":1798774973.5358088,"research_only":true,"trades1":3,"cash1":57172.27095162,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":140257447.57611495,"spread":0.005037783375314861,"book_at":1798774965.614}
 {"m":"KRW-CTC","at":1798774974.2170022,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3027571.684357981,"spread":0.004872107186357996,"book_at":1798774964.635}
 {"m":"KRW-CYBER","at":1798774974.8939257,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-DOT","at":1798775356.8829956,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22179249.0689103,"spread":0.0028129395218002813,"book_at":1798775354.315}
