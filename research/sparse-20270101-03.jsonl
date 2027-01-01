@@ -1,0 +1,4 @@
+{"m":"KRW-ZORA","at":1798772449.271146,"research_only":true,"trades1":2,"cash1":484192.90354818985,"prior_mean":0.0,"buy1":484192.90354818985,"partial":false,"book_attempts":1,"min_depth":20832709.375442915,"spread":0.004065040650406418,"book_at":1798772441.172}
+{"m":"KRW-1INCH","at":1798772450.4127953,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-2Z","at":1798772452.143767,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1107403.976172824,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37256189.848390184,"spread":0.005665722379603279,"book_at":1798772450.654}
+{"m":"KRW-A","at":1798772452.914013,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
