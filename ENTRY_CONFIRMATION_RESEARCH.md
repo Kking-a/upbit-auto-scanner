@@ -30,3 +30,23 @@ Integration on the actual Windows checkout:
 
 Run pure unit tests: python -m unittest -v test_pc_entry_confirmation
 All fixtures are synthetic; tests verify decisions, not profitability.
+
+## January 2 revision: immediate low-base accumulation is the primary candidate
+
+The user clarified that the recommendation itself arrives late, frequently near
+the start of a pullback; do not require waiting for a post-alert pullback. Use
+evaluate_early() as the primary new shadow candidate and evaluate() only as a
+separate delayed comparator. Run the early detector across ALL eligible KRW
+markets each scan, not merely on already-generated recommendations. Use completed
+pre-scan candles, the contemporaneous order book, two disjoint completed trade
+windows, relative volume and signed OBV change. A READY signal occurs immediately
+on evidence at an observed low base; no post-detection candles are required.
+Historical low is not a prediction of the future bottom.
+
+The latest requested notification behavior is immediate recommendation upon
+credible detection; not a second delayed confirmation. During shadow validation
+measure lead time against baseline, how often initial price falls after the
+signal, reduction in 1/3/5m adverse movement and later net outcomes. Preserve
+original strategy capture, exclusions, data gaps, and paper-only safety. Actual
+Windows code needs adapter and replay checks before activation. Do not copy
+synthetic threshold success into a real-world performance claim.

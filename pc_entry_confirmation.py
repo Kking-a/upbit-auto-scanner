@@ -104,3 +104,77 @@ def evaluate(*, now, signal_at, signal_price, lower, upper, stop, target,
     if risk<=0 or net(target)/risk<config.min_reward_risk:
         return result("WATCH","insufficient_net_reward",support)
     return result("READY","pullback_recovery_confirmed",support)
+
+@dataclass(frozen=True)
+class EarlyConfig(Config):
+    """Exploratory low-base accumulation thresholds; not a production rule."""
+    lookback_bars: int = 12
+    max_base_range: float = .025
+    max_base_low_distance: float = .006
+    max_last3_low_drop: float = .003
+    min_buy_share: float = .60
+    min_previous_buy_share: float = .53
+    min_relative_volume: float = 1.25
+
+def evaluate_early(*, now, signal_at, signal_price, lower, upper, stop,
+                   target, bid, ask, quote_at, buy_share, previous_buy_share,
+                   relative_volume, obv_change, trade_at, trades, bars,
+                   config=EarlyConfig()):
+    """Immediate shadow recommendation if accumulation is detected near a low.
+
+    Inputs are causally available on the current scan: actual completed 1m bars,
+    observed quotes, buy notional shares over two preceding disjoint windows,
+    comparable relative volume and signed OBV change. No post-signal wait.
+    Log alongside the unchanged detector and delayed-confirmation comparator.
+    """
+    v=(now,signal_at,signal_price,lower,upper,stop,target,bid,ask,quote_at,
+       buy_share,previous_buy_share,relative_volume,obv_change,trade_at,trades)
+    if not all(isinstance(x,(int,float)) and isfinite(x) for x in v):
+        return Decision("DATA_MISSING","invalid_fields")
+    if not (0<stop<lower<=upper<target and signal_price>0 and 0<bid<=ask
+            and 0<=buy_share<=1 and 0<=previous_buy_share<=1
+            and relative_volume>=0 and trades>=0 and 0<=config.fee_per_side<.01):
+        return Decision("DATA_MISSING","invalid_levels_or_quote")
+    if now<signal_at:
+        return Decision("DATA_MISSING","future_signal")
+    if now-signal_at>config.watch_seconds:
+        return Decision("REJECT","expired")
+    if not (0<=now-quote_at<=config.max_quote_age and
+            0<=now-trade_at<=config.max_trade_age and trades>=10):
+        return Decision("DATA_MISSING","stale_or_sparse_quote_trade")
+    f=config.fee_per_side
+    net=lambda p:p*(1-f)/(ask*(1+f))-1
+    immediate=net(bid)
+    def result(state,reason,support=None):
+        return Decision(state,reason,immediate,ask,support)
+    if bid<=stop:
+        return result("REJECT","stop_already_broken")
+    if not lower<=ask<=upper:
+        return result("WATCH","outside_entry_range")
+    if (ask-bid)/((ask+bid)/2)>config.max_spread or immediate < -config.max_entry_cost:
+        return result("WATCH","spread_or_cost")
+    end=int(now//60)*60
+    start=end-config.lookback_bars*60
+    valid=sorted((b for b in bars if start<=b.start<end),key=lambda b:b.start)
+    if [b.start for b in valid]!=list(range(start,end,60)):
+        return result("DATA_MISSING","missing_or_duplicate_bars")
+    if not all(isfinite(x) for b in valid for x in (b.high,b.low,b.close)) or not all(
+            0<b.low<=b.close<=b.high for b in valid):
+        return result("DATA_MISSING","invalid_bar")
+    support=min(b.low for b in valid)
+    high=max(b.high for b in valid)
+    if high/support-1>config.max_base_range:
+        return result("WATCH","not_low_base",support)
+    prior_low=min(b.low for b in valid[-6:-3])
+    recent_low=min(b.low for b in valid[-3:])
+    if recent_low<prior_low*(1-config.max_last3_low_drop):
+        return result("WATCH","low_still_falling",support)
+    if bid<support or ask/support-1>config.max_base_low_distance:
+        return result("WATCH","not_near_observed_low",support)
+    if (buy_share<config.min_buy_share or previous_buy_share<config.min_previous_buy_share
+            or relative_volume<config.min_relative_volume or obv_change<=0):
+        return result("WATCH","accumulation_evidence_insufficient",support)
+    risk=-net(stop)
+    if risk<=0 or net(target)/risk<config.min_reward_risk:
+        return result("WATCH","insufficient_net_reward",support)
+    return result("READY","immediate_low_base_accumulation",support)
