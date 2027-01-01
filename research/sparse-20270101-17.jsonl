@@ -34,3 +34,10 @@
 {"m":"KRW-KERNEL","at":1798824057.0206985,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":10707597.277471405,"spread":0.0035971223021583243,"book_at":1798824056.802}
 {"m":"KRW-KNC","at":1798824059.3911903,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-LAYER","at":1798824061.434839,"research_only":true,"trades1":0,"cash1":0,"prior_mean":79551.14423306874,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-LINEA","at":1798824429.1102076,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37280035.54763528,"spread":0.007905138339920955,"book_at":1798824425.47}
+{"m":"KRW-LPT","at":1798824430.1360412,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-LSK","at":1798824431.8062243,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":37133536.3528156,"spread":0.006557377049180328,"book_at":1798824421.624}
+{"m":"KRW-MANA","at":1798824432.299253,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24753415.25518273,"spread":0.0016680567139282971,"book_at":1798824424.974}
+{"m":"KRW-MASK","at":1798824432.793226,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-MBL","at":1798824434.4546106,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-ME","at":1798824435.927121,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
