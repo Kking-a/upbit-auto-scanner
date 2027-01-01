@@ -6,3 +6,7 @@
 {"m":"KRW-WIF","at":1798816057.312793,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-XAUT","at":1798816059.396318,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":12587933.38096,"spread":0.001868188894654904,"book_at":1798816055.434}
 {"m":"KRW-XEC","at":1798816060.8491445,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":22154596.766178627,"spread":0.0031948881789137466,"book_at":1798816059.514}
+{"m":"KRW-TFUEL","at":1798816474.0276167,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-TOKAMAK","at":1798816477.2291915,"research_only":true,"trades1":0,"cash1":0,"prior_mean":128038.30385775,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4772709.946167549,"spread":0.0038535645472061657,"book_at":1798816473.104}
+{"m":"KRW-TOSHI","at":1798816477.989036,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-TRAC","at":1798816480.4733422,"research_only":true,"trades1":0,"cash1":0,"prior_mean":82287.59612468998,"buy1":0,"partial":false,"book_attempts":1,"min_depth":27731165.23161022,"spread":0.006644518272425249,"book_at":1798816477.835}
