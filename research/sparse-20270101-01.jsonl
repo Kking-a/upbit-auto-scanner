@@ -1,0 +1,3 @@
+{"m":"KRW-IOST","at":1798765226.804985,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":7319432.6808151165,"spread":0.002873563218390807,"book_at":1798765226.714}
+{"m":"KRW-JPYC","at":1798765229.7551181,"research_only":true,"trades1":0,"cash1":0,"prior_mean":69999.99999998725,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-JST","at":1798765231.1655295,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
