@@ -2,3 +2,4 @@
 {"m":"KRW-COMP","at":1798852005.795794,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26351792.1536486,"spread":0.005141388174807198,"book_at":1798852003.992}
 {"m":"KRW-COMP","at":1798852396.7582088,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":25989912.961145896,"spread":0.0029476787030213707,"book_at":1798852394.092}
 {"m":"KRW-CRV","at":1798852398.6449196,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":24358895.928410158,"spread":0.0060790273556231,"book_at":1798852397.742}
+{"m":"KRW-DOOD","at":1798852763.6996152,"research_only":true,"trades1":1,"cash1":1025127.1298657117,"prior_mean":3479526.3915970265,"buy1":0,"partial":false,"book_attempts":1,"min_depth":68313633.13509437,"spread":0.007490636704119857,"book_at":1798852762.14}
