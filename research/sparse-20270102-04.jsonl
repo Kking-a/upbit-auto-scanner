@@ -1,0 +1,3 @@
+{"m":"KRW-1INCH","at":1798862702.968951,"research_only":true,"trades1":0,"cash1":0,"prior_mean":6070.168125,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-2Z","at":1798862704.8800025,"research_only":true,"trades1":0,"cash1":0,"prior_mean":11292.999999966,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-A","at":1798862706.3358195,"research_only":true,"trades1":0,"cash1":0,"prior_mean":7749.847950000001,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
