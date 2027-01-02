@@ -37,3 +37,5 @@
 {"m":"KRW-MPLX","at":1798857254.2069364,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":6258052.5364927715,"spread":0.004024144869215205,"book_at":1798857240.25}
 {"m":"KRW-MTL","at":1798857254.9674852,"research_only":true,"trades1":0,"cash1":0,"prior_mean":1212.517467135,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23829992.44324834,"spread":0.00904977375565611,"book_at":1798857253.642}
 {"m":"KRW-MVL","at":1798857255.3722405,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":817588.9629665947,"spread":0.005361930294906171,"book_at":1798857255.35}
+{"m":"KRW-NEWT","at":1798857592.6066508,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13398444.093216442,"spread":0.002649006622516406,"book_at":1798857591.28}
+{"m":"KRW-NMR","at":1798857594.1002214,"research_only":true,"trades1":1,"cash1":10437.786359000002,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":13449927.372393101,"spread":0.002741979709350151,"book_at":1798857581.894}
