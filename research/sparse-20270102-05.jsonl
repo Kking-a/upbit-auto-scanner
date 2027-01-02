@@ -1,3 +1,5 @@
 {"m":"KRW-ENSO","at":1798866326.5118318,"research_only":true,"trades1":0,"cash1":0,"prior_mean":333564.33635574253,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
 {"m":"KRW-ESP","at":1798866327.9707317,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":34731505.23360279,"spread":0.0020725388601035093,"book_at":1798866327.471}
 {"m":"KRW-FCT2","at":1798866329.5741773,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3509783.908877642,"spread":0.004735595895816789,"book_at":1798866327.113}
+{"m":"KRW-FLOCK","at":1798866669.4650404,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":19939126.103629477,"spread":0.00593471810089008,"book_at":1798866658.374}
+{"m":"KRW-GEOD","at":1798866671.8909483,"research_only":true,"trades1":6,"cash1":403848.1555,"prior_mean":0.0,"buy1":135411.556,"partial":false,"book_attempts":1,"min_depth":3374030.2898520003,"spread":0.007547169811320755,"book_at":1798866664.052}
