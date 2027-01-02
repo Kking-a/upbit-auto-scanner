@@ -20,3 +20,7 @@
 {"m":"KRW-XAUT","at":1798861932.6592095,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":23690235.308840003,"spread":0.002285714285714286,"book_at":1798861927.994}
 {"m":"KRW-XEC","at":1798861932.937325,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":14633215.428852633,"spread":0.0016433853738701055,"book_at":1798861927.464}
 {"m":"KRW-XTZ","at":1798861935.027582,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-XEC","at":1798862322.4759676,"research_only":true,"trades1":0,"cash1":0,"prior_mean":304673.78810594697,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-XTZ","at":1798862327.2456949,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":2,"error":"ValueError","stage":"book","reason":"호가 오래됨/없음"}
+{"m":"KRW-YGG","at":1798862329.1615453,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":31568124.864187125,"spread":0.008264462809917324,"book_at":1798862318.494}
+{"m":"KRW-ZBT","at":1798862331.0380254,"research_only":true,"trades1":0,"cash1":0,"prior_mean":254494.25287345497,"buy1":0,"partial":false,"book_attempts":1,"min_depth":30087043.165223356,"spread":0.00418702023726444,"book_at":1798862321.875}
