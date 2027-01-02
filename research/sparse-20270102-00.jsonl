@@ -20,3 +20,4 @@
 {"m":"KRW-TOKAMAK","at":1798850123.0783806,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":3314446.69172341,"spread":0.0039447731755424065,"book_at":1798850119.444}
 {"m":"KRW-WAXP","at":1798850814.6890576,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":4714736.457076231,"spread":0.007509386733416722,"book_at":1798850814.172}
 {"m":"KRW-XAUT","at":1798850818.5674348,"research_only":true,"trades1":0,"cash1":0,"prior_mean":0.0,"buy1":0,"partial":false,"book_attempts":1,"min_depth":26632519.270940002,"spread":0.002276725654558626,"book_at":1798850816.485}
+{"m":"KRW-CARDS","at":1798851190.8547792,"research_only":true,"trades1":17,"cash1":13383163.111229261,"prior_mean":326608.02506535733,"buy1":11883818.685012762,"partial":false,"book_attempts":1,"min_depth":6306711.37483759,"spread":0.0056022408963585435,"book_at":1798851190.743}
